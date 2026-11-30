@@ -8,28 +8,7 @@ const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 const done = () => process.exit(0);
 setTimeout(done, 1500).unref();          // hard cap, whatever happens
 process.on('uncaughtException', done);
-
-const base = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop();
-const short = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
-
-function toolText(name, inp) {
-  inp = inp || {};
-  switch (name) {
-    case 'Bash': case 'PowerShell': return '运行 ' + short(inp.command, 60);
-    case 'Read': return '读取 ' + base(inp.file_path);
-    case 'Edit': case 'MultiEdit': case 'Write': case 'NotebookEdit': return '修改 ' + base(inp.file_path || inp.notebook_path);
-    case 'Grep': return '搜索 ' + short(inp.pattern, 40);
-    case 'Glob': return '查找 ' + short(inp.pattern, 40);
-    case 'WebFetch': return '读网页 ' + short((inp.url || '').replace(/^https?:\/\//, ''), 40);
-    case 'WebSearch': return '搜索网页 ' + short(inp.query, 40);
-    case 'Task': case 'Agent': return '派出子代理 ' + short(inp.description, 30);
-    case 'TodoWrite': return '整理待办';
-    default: {
-      const m = /^mcp__(.+?)__(.+)$/.exec(name || '');
-      return m ? `调用 ${m[1]} · ${m[2]}` : String(name || '');
-    }
-  }
-}
+const { base, short, plain, toolText } = require('./claude-text');
 
 // last assistant text: from the event if Claude Code sends it, else from the transcript tail
 function lastText(e) {
@@ -57,7 +36,7 @@ process.stdin.on('end', () => {
   const out = { ev, sid: e.session_id, proj: base(e.cwd), agent: e.agent_type || '' };
   if (ev === 'PreToolUse' || ev === 'PermissionRequest' || ev === 'PostToolUse') { out.tool = e.tool_name; out.detail = toolText(e.tool_name, e.tool_input); }
   if (ev === 'Notification') { out.ntype = e.notification_type || ''; out.msg = short(e.message, 120); }
-  if (ev === 'Stop') out.text = short(lastText(e).replace(/[#*`>_]/g, '').replace(/([。，！？；：、])\s+/g, '$1'), 140);
+  if (ev === 'Stop') out.text = short(plain(lastText(e)), 140);
   if (ev === 'SessionEnd') out.reason = e.reason || '';
   const body = JSON.stringify(out);
   const req = require('http').request({ host: '127.0.0.1', port: PORT, path: '/hook', method: 'POST', timeout: 800,

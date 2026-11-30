@@ -8,10 +8,12 @@ const { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeImage, Notificati
 const path = require('path');
 const http = require('http');
 const hooks = require('./hooks-install');
+const cowork = require('./cowork-watch');
 
 const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 let win, tray;
-const opts = { notify: true, auto: true };
+const opts = { notify: true, auto: true, cowork: true };
+let coworkW = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('Claude.Pet.Ojousama');
@@ -34,7 +36,6 @@ function createWindow() {
 }
 
 // ---------- Claude Code hook endpoint (localhost only) ----------
-let hookCount = 0;
 function startServer() {
   const srv = http.createServer((req, res) => {
     if (req.method !== 'POST' || req.url !== '/hook') { res.writeHead(404); return res.end(); }
@@ -45,12 +46,23 @@ function startServer() {
       res.writeHead(204); res.end();                 // empty reply: the hook never influences Claude
       let e; try { e = JSON.parse(body); } catch (_) { return; }
       if (!e || typeof e.ev !== 'string') return;
-      hookCount++;
-      if (win && !win.isDestroyed()) win.webContents.send('claude', e);
+      toRenderer(e);
     });
   });
   srv.on('error', (err) => console.error('hook server:', err.message));
   srv.listen(PORT, '127.0.0.1');
+}
+
+let hookCount = 0;
+function toRenderer(e) {
+  hookCount++;
+  if (win && !win.isDestroyed()) win.webContents.send('claude', e);
+}
+// local Cowork sessions: tail their audit.jsonl (read-only)
+function setCowork(on) {
+  opts.cowork = on;
+  if (on && !coworkW) coworkW = cowork.start((e) => { if (opts.cowork) toRenderer(e); });
+  if (!on && coworkW) { coworkW.stop(); coworkW = null; }
 }
 
 // renderer asks for a Windows notification (needs-you / long task finished)
@@ -65,6 +77,7 @@ ipcMain.on('notify', (_e, n) => {
 app.whenReady().then(() => {
   createWindow();
   startServer();
+  setCowork(true);
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'sprites', 'idle', 'open.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('Claude 大小姐');
@@ -86,6 +99,7 @@ function buildMenu() {
     { label: on ? `Claude Code 联动：已连接（收到 ${hookCount} 个事件）` : 'Claude Code 联动：未连接', enabled: false },
     on ? { label: '断开 Claude Code 联动', click: () => { hooks.uninstall(); tray.setContextMenu(buildMenu()); } }
        : { label: '连接 Claude Code（写入 ~/.claude/settings.json）', click: () => { hooks.install(); tray.setContextMenu(buildMenu()); } },
+    { label: `Cowork 本地会话：读日志（${coworkW ? coworkW.count() : 0} 个会话）`, type: 'checkbox', checked: opts.cowork, click: (m) => setCowork(m.checked) },
     { label: '需要确认/完成时弹系统通知', type: 'checkbox', checked: opts.notify, click: (m) => { opts.notify = m.checked; } },
     { type: 'separator' },
     { label: '退出', click: () => app.quit() },
