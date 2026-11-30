@@ -2,13 +2,14 @@
 // One transparent, click-through, always-on-top overlay covering the work area. The window never moves:
 // she is drawn in screen space inside it, so walking/dragging/falling have no window-move latency and
 // video pixels map 1:1 to fixed screen positions (feet stay where the video plants them).
-// Claude Code status: hooks (app/hook.js) POST lifecycle events to 127.0.0.1:PORT/hook; they are passed
-// to the renderer, which turns them into her state + a speech bubble.
+// Claude Code status: HTTP hooks (app/hooks-install.js) POST each lifecycle event to 127.0.0.1:PORT/hook;
+// it is boiled down (claude-text.js) and passed to the renderer -> her state + a speech bubble.
 const { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeImage, Notification } = require('electron');
 const path = require('path');
 const http = require('http');
 const hooks = require('./hooks-install');
 const cowork = require('./cowork-watch');
+const { fromHook } = require('./claude-text');
 
 const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 let win, tray;
@@ -41,12 +42,12 @@ function startServer() {
     if (req.method !== 'POST' || req.url !== '/hook') { res.writeHead(404); return res.end(); }
     let body = '';
     req.setEncoding('utf8');
-    req.on('data', (d) => { body += d; if (body.length > 64 * 1024) req.destroy(); });
+    req.on('data', (d) => { body += d; if (body.length > 16 * 1024 * 1024) req.destroy(); });   // Write inputs can be big
     req.on('end', () => {
       res.writeHead(204); res.end();                 // empty reply: the hook never influences Claude
       let e; try { e = JSON.parse(body); } catch (_) { return; }
-      if (!e || typeof e.ev !== 'string') return;
-      toRenderer(e);
+      if (!e || typeof e.hook_event_name !== 'string') return;
+      toRenderer(fromHook(e));
     });
   });
   srv.on('error', (err) => console.error('hook server:', err.message));

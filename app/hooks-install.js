@@ -1,19 +1,21 @@
 // Add / remove the Claude大小姐 hooks in ~/.claude/settings.json (user-level Claude Code settings).
-// Safe merge: other settings and other hooks are left untouched; ours are recognised by the hook.js
-// path. A one-time backup is written next to the file before the first change.
+// HTTP hooks: Claude Code POSTs each event straight to the pet on 127.0.0.1 -- no extra process.
+// If the pet isn't running the POST just fails, which Claude Code treats as a non-blocking error.
+// Safe merge: other settings and other hooks are left untouched; ours are recognised by the URL (or the
+// old hook.js command). A one-time backup is written next to the file before the first change.
 // CLI: node app/hooks-install.js install | uninstall | status
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 
+const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
-const HOOK = path.join(__dirname, 'hook.js').replace(/\\/g, '/');
-const MARK = 'claude-pet/app/hook.js';
-// events Claude Code has had for a long time (an unknown event name could make an old CLI reject the file)
-const EVENTS = ['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop'];
+const URL = `http://127.0.0.1:${PORT}/hook`;
+const EVENTS = ['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
+  'PermissionRequest', 'Notification', 'Stop', 'StopFailure'];
 
 function read() {
   if (!fs.existsSync(SETTINGS)) return {};
-  const t = fs.readFileSync(SETTINGS, 'utf8').trim();
+  const t = fs.readFileSync(SETTINGS, 'utf8').replace(/^﻿/, '').trim();
   return t ? JSON.parse(t) : {};          // throws on invalid JSON: never overwrite a file we can't parse
 }
 function write(s) {
@@ -24,7 +26,8 @@ function write(s) {
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + '\n', 'utf8');
   fs.renameSync(tmp, SETTINGS);
 }
-const ours = (h) => h && typeof h.command === 'string' && h.command.replace(/\\/g, '/').includes(MARK);
+const ours = (h) => h && ((h.type === 'http' && typeof h.url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/hook$/.test(h.url)) ||
+  (typeof h.command === 'string' && h.command.replace(/\\/g, '/').includes('claude-pet/app/hook.js')));
 
 function strip(s) {
   if (!s.hooks) return s;
@@ -42,7 +45,7 @@ function install() {
   s.hooks = s.hooks || {};
   for (const ev of EVENTS) {
     s.hooks[ev] = s.hooks[ev] || [];
-    s.hooks[ev].push({ matcher: '', hooks: [{ type: 'command', command: `node "${HOOK}"`, timeout: 5 }] });
+    s.hooks[ev].push({ matcher: '', hooks: [{ type: 'http', url: URL, timeout: 3 }] });
   }
   write(s);
 }
@@ -50,7 +53,7 @@ function uninstall() { write(strip(read())); }
 function status() {
   try {
     const s = read();
-    return EVENTS.filter((ev) => (s.hooks?.[ev] || []).some((g) => (g.hooks || []).some(ours))).length === EVENTS.length;
+    return EVENTS.every((ev) => (s.hooks?.[ev] || []).some((g) => (g.hooks || []).some((h) => ours(h) && h.type === 'http')));
   } catch (_) { return false; }
 }
 

@@ -64,5 +64,6 @@ ComfyUI、kohya 和所有模型权重装在仓库外（默认 `D:\AI`，可用�
 （`%APPDATA%\Claude\local-agent-mode-sessions\…\audit.jsonl`），反应同上（托盘菜单可关）。
 在云端运行的 Cowork 会话不在本机留日志，这条路看不到；要覆盖它们只能走桌面 app 的 Hardware Buddy 蓝牙接口（需要一块外接蓝牙板）。
 
-点气泡或点她表示已看到。钩子只把事件转发到 `127.0.0.1:47233`，始终 exit 0、不输出任何内容，桌宠没开时也不影响
-Claude Code；所有内容只在本机。
+点气泡或点她表示已看到。用的是 Claude Code 的 HTTP 钩子（需要 2.1 以上版本）：Claude Code 直接把事件 POST 到
+`127.0.0.1:47233`，不另起任何进程；桌宠只回空响应，不会影响 Claude 的决定；桌宠没开时 POST 失败也不会卡住 Claude Code。
+所有内容只在本机。

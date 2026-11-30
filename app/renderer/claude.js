@@ -37,6 +37,15 @@ pet.on('claude', (e) => {
     case 'UserPromptSubmit': s.t0 = now; setPhase(s, 'work', '思考中…'); break;
     case 'PreToolUse': setPhase(s, 'work', e.detail); break;
     case 'PostToolUse': if (s.phase === 'ask') setPhase(s, 'work', e.detail); break;
+    case 'PostToolUseFailure':
+      if (e.interrupt) setPhase(s, 'idle', '');            // you pressed Esc: no Stop will follow
+      else if (s.phase === 'ask') setPhase(s, 'work', e.detail);
+      break;
+    case 'StopFailure':
+      setPhase(s, 'done', '出错停下了' + (e.text ? '：' + e.text : ''));
+      notify(s, `${s.proj}：出错停下了`, e.text || '');
+      if (P.mode === 'ground' && topActive() === null) request('sad', { urgent: true });
+      break;
     case 'PermissionRequest':
       if (s.phase !== 'ask') notify(s, `${s.proj}：需要你确认`, e.detail || '');
       setPhase(s, 'ask', '想要' + (/^[A-Za-z]/.test(e.detail || '') ? '用 ' : '') + (e.detail || '执行一个操作'));
