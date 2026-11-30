@@ -62,16 +62,17 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
     return name, {"scale_vs_sprite": round(k, 5), "foot": [SIDE // 2, int(oy + foot)]}
 
 
-def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False) -> dict:
+def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False, end: str = None) -> dict:
     g = {
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
         "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": prompt}},
         "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG}},
         "img": {"class_type": "LoadImage", "inputs": {"image": f"claude/{img}.png"}},
+        "img2": {"class_type": "LoadImage", "inputs": {"image": f"claude/{end or img}.png"}},
         "flf": {"class_type": "WanFirstLastFrameToVideo", "inputs": {
             "positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "width": SIDE, "height": SIDE,
-            "length": frames, "batch_size": 1, "start_image": ["img", 0], "end_image": ["img", 0]}},
+            "length": frames, "batch_size": 1, "start_image": ["img", 0], "end_image": ["img2", 0]}},
     }
     for tag, unet, lora in (("hi", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"),
                             ("lo", "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors")):
@@ -204,15 +205,99 @@ def postprocess(state: str, files: list[str], meta: dict) -> Path:
     return encode(state, d, meta)
 
 
+# ---------------------------------------------------------------- transitions
+TRANS = json.loads((REPO / "scripts" / "trans_prompts.json").read_text(encoding="utf-8"))
+TFRAMES = 33                     # 2 s @16 fps (Wan length must be 4n+1)
+
+
+def _bbox(im):
+    return im.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
+
+
+def place_common(state: str, s0: float) -> Image.Image:
+    """Keyframe on green with a scale shared by both ends of a transition.
+    Same conventions as the loops: image centre at x=320, figure feet at y=610."""
+    src = defringe(Image.open(FR / state / "open.png").convert("RGBA"))
+    k = s0
+    if state.startswith("walk"):      # walk loops are shown at idle height
+        k *= (_bbox(Image.open(FR / "idle" / "open.png"))[3] - _bbox(Image.open(FR / "idle" / "open.png"))[1]) / \
+             (_bbox(src)[3] - _bbox(src)[1])
+    im = src.resize((round(src.width * k), round(src.height * k)), Image.LANCZOS)
+    foot = _bbox(im)[3]
+    cv = Image.new("RGBA", (SIDE, SIDE), GREEN + (255,))
+    cv.alpha_composite(im, ((SIDE - im.width) // 2, SIDE - 30 - foot))
+    return cv.convert("RGB")
+
+
+def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
+    ib = _bbox(Image.open(FR / "idle" / "open.png"))
+    s0 = FIG_H / (ib[3] - ib[1])
+    for st, tag in ((a, "A"), (b, "B")):
+        place_common(st, s0).save(derive.COMFY / "input" / "claude" / f"_trans_{tag}.png")
+    name = f"{a}__{b}"
+    prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
+              "to the last pose: " + TRANS[f"{a}:{b}"] + STATIC)
+    files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-pet/trans/{name}/f", quality, end="_trans_B"))
+    d = OUTC / "trans" / name
+    (d / "rgba").mkdir(parents=True, exist_ok=True)
+    frames = [key_green(np.asarray(Image.open(derive.COMFY / "output" / f).convert("RGB"))) for f in sorted(files)]
+    frames = [np.asarray(defringe(Image.fromarray(f, "RGBA"), r=2)) for f in frames]
+    # the last frames snap onto the end keyframe: ease them in (same idea as the loop seam, toward the end)
+    frames = ease_end(frames)
+    for i, f in enumerate(frames):
+        Image.fromarray(f, "RGBA").save(d / "rgba" / f"{i:03d}.png")
+    out = ASSET / "trans"
+    out.mkdir(parents=True, exist_ok=True)
+    webm = out / f"{name}.webm"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(d / "rgba" / "%03d.png"),
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
+                    "-auto-alt-ref", "0", str(webm)], check=True)
+    mp = out / "trans.json"
+    allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+    allm[name] = {"from": a, "to": b, "scale_vs_sprite": round(2 * s0, 5), "foot": [SIDE // 2, SIDE - 30],
+                  "size": SIDE, "fps": FPS, "frames": len(frames), "seed": seed}
+    mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")
+    return webm
+
+
+def ease_end(frames: list, k: int = 6) -> list:
+    """Blend the final k frames toward the last frame so the snap onto the end keyframe is gradual."""
+    last = frames[-1].astype(np.float32)
+    pl = np.concatenate([last[..., :3] * last[..., 3:] / 255, last[..., 3:]], -1)
+    out = list(frames)
+    n = len(frames)
+    for j in range(k):
+        i = n - 1 - k + j
+        w = ease((j + 1) / (k + 1))
+        f = frames[i].astype(np.float32)
+        pf = np.concatenate([f[..., :3] * f[..., 3:] / 255, f[..., 3:]], -1)
+        m = pf * (1 - w) + pl * w
+        a = np.maximum(m[..., 3:], 1e-3)
+        out[i] = np.concatenate([m[..., :3] * 255 / a, m[..., 3:]], -1).clip(0, 255).astype(np.uint8)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("states", nargs="+")
+    ap.add_argument("states", nargs="*")
+    ap.add_argument("--trans", nargs="+", metavar="A:B", help="make transition clips")
     ap.add_argument("--frames", type=int, default=81)
     ap.add_argument("--seed", type=int)
     ap.add_argument("--quality", action="store_true", help="20-step full model (slow, cleaner fast motion)")
     ap.add_argument("--reencode", action="store_true", help="rebuild the WebM from saved frames only")
     ap.add_argument("--repost", action="store_true", help="with --reencode: redo keying/stabilising from ComfyUI output")
     a = ap.parse_args()
+    if a.trans:
+        pairs = list(TRANS) if a.trans == ["all"] else a.trans
+        for pr in pairs:
+            if pr.startswith("_"):
+                continue
+            x, y = pr.split(":")
+            seed = a.seed if a.seed is not None else random.randint(0, 2**48)
+            t = time.time()
+            w = make_transition(x, y, seed, a.quality)
+            print(f"{pr} seed={seed} {time.time()-t:.0f}s -> {w.name}", flush=True)
+        return
     if a.reencode:
         for st in a.states:
             if a.repost:
