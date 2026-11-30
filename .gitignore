@@ -1,0 +1,26 @@
+# Upstream reference crops: regenerate with scripts/fetch_refs.ps1
+refs/*
+!refs/README.md
+
+# Heavy / regenerable artefacts — never commit
+models/
+*.safetensors
+*.ckpt
+*.gguf
+*.pt
+*.pth
+outputs/
+dataset/
+training/
+lora/
+cache/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
