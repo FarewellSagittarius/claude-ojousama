@@ -1,0 +1,26 @@
+{
+  "comfy_root": "D:/AI/ComfyUI",
+  "seeds_per_state": 4,
+  "base_refs": ["A01_三视图_正面", "A02_三视图_左侧", "A03_三视图_背面"],
+  "sampler": {
+    "unet": "qwen_image_2.1_int8_convrot.safetensors",
+    "clip": "qwen3vl_8b_int8_convrot.safetensors",
+    "vae": "qwen_image_2.1_vae_bf16.safetensors",
+    "steps": 25, "cfg": 1.0, "sampler": "euler", "scheduler": "simple",
+    "ref_resolution": 1024,
+    "negative": ""
+  },
+  "common_prompt": "Draw the same girl from the reference images: keep her face, amber drooping eyes, orange hair, hair ornaments, outfit (including the black corset with the gold chain at the waist), colors and anime art style exactly the same. Single character, full body, centered, feet visible, transparent background, output a PNG image.",
+  "states": {
+    "idle":  {"prompt": "She stands relaxed, holding the leather emblem book in front of her with both hands, gentle closed-mouth smile.", "extra_refs": ["B01_表情_自然微笑", "D06_道具_皮面纹章书"]},
+    "blink": {"prompt": "She stands relaxed, holding the leather emblem book with both hands, eyes gently closed mid-blink, calm face.", "extra_refs": ["B06_表情_闭眼轻笑", "D06_道具_皮面纹章书"]},
+    "talk":  {"prompt": "She is talking cheerfully, mouth open, one hand raised in a small explaining gesture, the book tucked under the other arm.", "extra_refs": ["B01_表情_自然微笑", "D06_道具_皮面纹章书"]},
+    "think": {"prompt": "She reads the open leather book held in both hands, serious focused expression, eyes looking down at the pages.", "extra_refs": ["B07_表情_认真", "D06_道具_皮面纹章书"]},
+    "happy": {"prompt": "She smiles brightly with hands clasped near her chest, slight happy lean forward.", "extra_refs": ["B01_表情_自然微笑"]},
+    "shy":   {"prompt": "She blushes and looks away, hiding the lower half of her face behind the book.", "extra_refs": ["B04_表情_害羞", "D06_道具_皮面纹章书"]},
+    "pout":  {"prompt": "She pouts with puffed cheeks, arms crossed, slightly annoyed.", "extra_refs": ["B05_表情_鼓腮"]},
+    "sad":   {"prompt": "She looks aggrieved and teary, hugging the book to her chest.", "extra_refs": ["B08_表情_委屈", "D06_道具_皮面纹章书"]},
+    "sleep": {"prompt": "She sits on the ground with legs folded to the side, hugging the book, dozing off with eyes closed and head tilted.", "extra_refs": ["B06_表情_闭眼轻笑", "D06_道具_皮面纹章书"]},
+    "drag":  {"prompt": "She is lifted up into the air by the back of her collar, legs dangling, surprised wide eyes, arms flailing a little.", "extra_refs": ["B03_表情_惊讶"]}
+  }
+}
