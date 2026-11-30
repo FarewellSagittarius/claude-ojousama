@@ -46,3 +46,19 @@ ComfyUI、kohya 和所有模型权重装在仓库外（默认 `D:\AI`，可用�
 
 - Windows 11 · RTX 5090 Laptop 24GB · 64GB RAM
 - Python 3.12 · PyTorch cu128 · ComfyUI
+
+### Claude Code 状态联动
+
+像 dsh-pet 一样盯着 Claude Code：托盘菜单 →「连接 Claude Code」，会把几个钩子写进 `~/.claude/settings.json`
+（先备份为 `settings.json.before-claude-pet`，只增删自己的条目），之后新开的 Claude Code 会话生效。
+也可以命令行：`node app/hooks-install.js install | uninstall | status`。
+
+| Claude 在做什么 | 她的反应 |
+|---|---|
+| 收到你的指令、正在调用工具 | 看书，灰色气泡显示「项目 · 读取 xx / 运行 xx」 |
+| 需要你确认权限 / 回答问题 | 朝你说话，橙色闪动气泡 + Windows 通知 |
+| 这一轮做完 | 开心一下，绿色气泡显示回复开头（超过 45 秒的任务另发静音通知） |
+| 停下来等你回复 | 蓝色气泡 |
+
+点气泡或点她表示已看到。钩子只把事件转发到 `127.0.0.1:47233`，始终 exit 0、不输出任何内容，桌宠没开时也不影响
+Claude Code；所有内容只在本机。

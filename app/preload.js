@@ -13,7 +13,10 @@ contextBridge.exposeInMainWorld('pet', {
   url: (rel) => pathToFileURL(path.join(ASSETS, rel)).href,
   exists: (rel) => fs.existsSync(path.join(ASSETS, rel)),
   probe: process.env.CLAUDE_PET_PROBE || '',
+  snap: !!process.env.CLAUDE_PET_SNAP,
+  capture: (rect, name) => ipcRenderer.send('capture', rect, name),
   hit: (over) => ipcRenderer.send('hit', over),
   menu: () => ipcRenderer.send('menu'),
+  notify: (n) => ipcRenderer.send('notify', n),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, ...a) => fn(...a)),
 });

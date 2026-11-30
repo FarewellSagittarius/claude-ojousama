@@ -2,10 +2,19 @@
 // One transparent, click-through, always-on-top overlay covering the work area. The window never moves:
 // she is drawn in screen space inside it, so walking/dragging/falling have no window-move latency and
 // video pixels map 1:1 to fixed screen positions (feet stay where the video plants them).
-const { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeImage } = require('electron');
+// Claude Code status: hooks (app/hook.js) POST lifecycle events to 127.0.0.1:PORT/hook; they are passed
+// to the renderer, which turns them into her state + a speech bubble.
+const { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeImage, Notification } = require('electron');
 const path = require('path');
+const http = require('http');
+const hooks = require('./hooks-install');
 
+const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 let win, tray;
+const opts = { notify: true, auto: true };
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.setAppUserModelId('Claude.Pet.Ojousama');
 
 function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
@@ -24,23 +33,60 @@ function createWindow() {
   });
 }
 
+// ---------- Claude Code hook endpoint (localhost only) ----------
+let hookCount = 0;
+function startServer() {
+  const srv = http.createServer((req, res) => {
+    if (req.method !== 'POST' || req.url !== '/hook') { res.writeHead(404); return res.end(); }
+    let body = '';
+    req.setEncoding('utf8');
+    req.on('data', (d) => { body += d; if (body.length > 64 * 1024) req.destroy(); });
+    req.on('end', () => {
+      res.writeHead(204); res.end();                 // empty reply: the hook never influences Claude
+      let e; try { e = JSON.parse(body); } catch (_) { return; }
+      if (!e || typeof e.ev !== 'string') return;
+      hookCount++;
+      if (win && !win.isDestroyed()) win.webContents.send('claude', e);
+    });
+  });
+  srv.on('error', (err) => console.error('hook server:', err.message));
+  srv.listen(PORT, '127.0.0.1');
+}
+
+// renderer asks for a Windows notification (needs-you / long task finished)
+ipcMain.on('notify', (_e, n) => {
+  if (!opts.notify || !Notification.isSupported()) return;
+  const toast = new Notification({ title: n.title, body: n.body, silent: !!n.silent,
+    icon: path.join(__dirname, '..', 'assets', 'sprites', 'idle', 'open.png') });
+  toast.on('click', () => win.webContents.send('seen', n.sid));
+  toast.show();
+});
+
 app.whenReady().then(() => {
   createWindow();
+  startServer();
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'sprites', 'idle', 'open.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('Claude 大小姐');
   tray.setContextMenu(buildMenu());
+  tray.on('right-click', () => tray.setContextMenu(buildMenu()));
 });
 app.on('window-all-closed', () => app.quit());
 
 const STATES = [['idle', '待机'], ['walk', '散步'], ['think', '看书'], ['talk', '说话'], ['happy', '开心'],
   ['shy', '害羞'], ['pout', '鼓腮'], ['sad', '委屈'], ['sleep', '睡觉']];
 function buildMenu() {
+  const on = hooks.status();
   return Menu.buildFromTemplate([
     ...STATES.map(([id, label]) => ({ label, click: () => win.webContents.send('set-state', id) })),
     { type: 'separator' },
-    { label: '自由活动', type: 'checkbox', checked: true, click: (m) => win.webContents.send('auto', m.checked) },
+    { label: '自由活动', type: 'checkbox', checked: opts.auto, click: (m) => { opts.auto = m.checked; win.webContents.send('auto', m.checked); } },
     { label: '回到右下角', click: () => win.webContents.send('home') },
+    { type: 'separator' },
+    { label: on ? `Claude Code 联动：已连接（收到 ${hookCount} 个事件）` : 'Claude Code 联动：未连接', enabled: false },
+    on ? { label: '断开 Claude Code 联动', click: () => { hooks.uninstall(); tray.setContextMenu(buildMenu()); } }
+       : { label: '连接 Claude Code（写入 ~/.claude/settings.json）', click: () => { hooks.install(); tray.setContextMenu(buildMenu()); } },
+    { label: '需要确认/完成时弹系统通知', type: 'checkbox', checked: opts.notify, click: (m) => { opts.notify = m.checked; } },
     { type: 'separator' },
     { label: '退出', click: () => app.quit() },
   ]);
@@ -54,5 +100,7 @@ if (process.env.CLAUDE_PET_SNAP) {
   app.whenReady().then(() => {
     const fs = require('fs');
     win.webContents.on('console-message', (e) => fs.appendFileSync(path.join(process.env.CLAUDE_PET_SNAP, 'console.log'), `${e.message}\n`));
+    ipcMain.on('capture', (_e, rect, name) => win.webContents.capturePage(rect)
+      .then((im) => fs.writeFileSync(path.join(process.env.CLAUDE_PET_SNAP, `cap_${name}.png`), im.toPNG())));
   });
 }

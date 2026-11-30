@@ -211,7 +211,11 @@ function step(now, dt) {
   P.hop = P.state === 'happy' && a.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
   if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
 
-  if (P.auto && now > P.until && !P.pending && a.kind !== 'trans') {
+  // Claude Code sessions (claude.js) take priority over free behaviour while they are working / need you
+  const cw = typeof claudeState === 'function' ? claudeState() : null;
+  if (cw) {
+    if (now > P.until && !P.pending && a.kind !== 'trans') { if (P.state !== cw) request(cw); else P.until = now + rand(5, 10); }
+  } else if (P.auto && now > P.until && !P.pending && a.kind !== 'trans') {
     if (now - P.lastTouch > 180) request('sleep');
     else {
       const next = pick({ idle: 30, walk: 24, think: 14, talk: 6, happy: 6, shy: 6, pout: 4, sad: 3 });
@@ -340,7 +344,7 @@ window.addEventListener('mousemove', (e) => {
     P.cx = Math.round(e.clientX - PIVOT.x); P.cy = Math.round(e.clientY - PIVOT.y - 6);
     return;
   }
-  const o = opaqueAt(e.clientX, e.clientY);
+  const o = opaqueAt(e.clientX, e.clientY) || (typeof overBubble === 'function' && overBubble(e.clientX, e.clientY));
   if (o !== over) { over = o; pet.hit(o); }
   if (down && !down.dragging && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) {
     down.dragging = true;
@@ -356,6 +360,7 @@ window.addEventListener('mouseup', (e) => {
   if (e.button !== 0 || !down) return;
   const now = now_();
   P.lastTouch = now;
+  if (!down.dragging && typeof claudeSeenAll === 'function') claudeSeenAll();
   if (down.dragging) { P.mode = 'fall'; P.fall.vy = 0; }
   else if (P.state === 'sleep') request('pout', { urgent: true });
   else request(Math.random() < 0.7 ? 'happy' : 'shy', { urgent: true });
