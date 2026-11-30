@@ -138,6 +138,38 @@ def stabilize(frames: list, max_shift: int = 60) -> list:
     return [np.roll(f, int(round(dx)), axis=1) if round(dx) else f for f, dx in zip(frames, smooth)]
 
 
+CREAM = np.array([238, 228, 212], dtype=np.float32)   # boots / frill colour on the design sheet
+BROWN = np.array([150, 92, 58], dtype=np.float32)     # boot laces
+
+
+def fix_boots(f: np.ndarray) -> np.ndarray:
+    """Wan smears fast-moving cream boots into pink/green chroma noise (it is in the raw frames, not the key).
+    In the lowest 16 % of the figure, give bright low-saturation pixels the design's cream chroma
+    while keeping their brightness; saturated (orange) and dark (laces, black skirt) pixels are untouched."""
+    a = f[..., 3]
+    rows = np.where((a > 128).any(1))[0]
+    if len(rows) == 0:
+        return f
+    y0 = int(rows.max() - (rows.max() - rows.min()) * 0.16)
+    rgb = f[y0:, :, :3].astype(np.float32)
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    lum = rgb @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    w = np.clip((lum - 140) / 30, 0, 1) * np.clip((0.42 - sat) / 0.12, 0, 1)
+    # off-palette hues (green, magenta/pink) don't exist on the boots at all: always recolour those,
+    # bright ones to cream, darker ones to the brown of the laces
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    off = ((g > np.maximum(r, b) + 6) | ((b > g + 10) & (r > g + 10))) & (f[y0:, :, 3] > 40)
+    w = np.maximum(w, off.astype(np.float32))
+    cream_l = float(CREAM @ np.array([0.299, 0.587, 0.114], dtype=np.float32))
+    brown_l = float(BROWN @ np.array([0.299, 0.587, 0.114], dtype=np.float32))
+    ref = np.where((lum < 120)[..., None], BROWN[None, None, :] / brown_l, CREAM[None, None, :] / cream_l)
+    target = ref * lum[..., None]
+    out = f.copy()
+    out[y0:, :, :3] = (rgb * (1 - w[..., None]) + target * w[..., None]).clip(0, 255).astype(np.uint8)
+    return out
+
+
 SEAM = 8   # frames (0.5 s) over which the loop end eases back into frame 0
 
 
@@ -166,7 +198,7 @@ def ease(x):
 def encode(state: str, d: Path, meta: dict) -> Path:
     # edge pixels carry leftover key colour (pinkish/green fringes on the white boots after VP9 + keying):
     # recolour them from the nearby solid interior, same as the sprite packager does
-    raw = [np.asarray(defringe(Image.open(f).convert("RGBA"), r=2)) for f in sorted((d / "rgba").glob("*.png"))]
+    raw = [fix_boots(np.asarray(defringe(Image.open(f).convert("RGBA"), r=2))) for f in sorted((d / "rgba").glob("*.png"))]
     loop = d / "rgba_loop"
     loop.mkdir(exist_ok=True)   # overwrite in place: OneDrive may lock files we just wrote
     for i, f in enumerate(seam(raw)):
@@ -238,12 +270,16 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
     prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
               "to the last pose: " + TRANS[f"{a}:{b}"] + STATIC)
     files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-pet/trans/{name}/f", quality, end="_trans_B"))
+    return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed})
+
+
+def post_transition(a: str, b: str, files: list, meta: dict) -> Path:
+    name = f"{a}__{b}"
     d = OUTC / "trans" / name
     (d / "rgba").mkdir(parents=True, exist_ok=True)
     frames = [key_green(np.asarray(Image.open(derive.COMFY / "output" / f).convert("RGB"))) for f in sorted(files)]
-    frames = [np.asarray(defringe(Image.fromarray(f, "RGBA"), r=2)) for f in frames]
+    frames = [fix_boots(np.asarray(defringe(Image.fromarray(f, "RGBA"), r=2))) for f in frames]
     # the last frames snap onto the end keyframe: ease them in (same idea as the loop seam, toward the end)
-    frames = ease_end(frames)
     for i, f in enumerate(frames):
         Image.fromarray(f, "RGBA").save(d / "rgba" / f"{i:03d}.png")
     out = ASSET / "trans"
@@ -254,8 +290,8 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
                     "-auto-alt-ref", "0", str(webm)], check=True)
     mp = out / "trans.json"
     allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
-    allm[name] = {"from": a, "to": b, "scale_vs_sprite": round(2 * s0, 5), "foot": [SIDE // 2, SIDE - 30],
-                  "size": SIDE, "fps": FPS, "frames": len(frames), "seed": seed}
+    allm[name] = {**allm.get(name, {}), "from": a, "to": b, "foot": [SIDE // 2, SIDE - 30],
+                  "size": SIDE, "fps": FPS, "frames": len(frames), **meta}
     mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")
     return webm
 
@@ -295,7 +331,12 @@ def main():
             x, y = pr.split(":")
             seed = a.seed if a.seed is not None else random.randint(0, 2**48)
             t = time.time()
-            w = make_transition(x, y, seed, a.quality)
+            if a.repost:
+                fs = sorted(str(f.relative_to(derive.COMFY / "output")) for f in
+                            (derive.COMFY / "output" / "claude-pet" / "trans" / f"{x}__{y}").glob("f_*.png"))[-TFRAMES:]
+                w = post_transition(x, y, fs, {})
+            else:
+                w = make_transition(x, y, seed, a.quality)
             print(f"{pr} seed={seed} {time.time()-t:.0f}s -> {w.name}", flush=True)
         return
     if a.reencode:

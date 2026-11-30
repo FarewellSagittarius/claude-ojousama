@@ -104,6 +104,9 @@ function playNextTrans(now) {
   snapshot(now, 0.06);                       // endpoints match, so this is only a guard against a late first frame
   P.anim = { kind: 'trans', name, v: trans[name] };
   startVideo(trans[name]);
+  // pre-decode the next leg and the target loop so the hand-over doesn't wait on a seek (was 40-55 ms)
+  const nextV = P.plan.length ? trans[P.plan[0]] : P.target && loops[vkey(P.target.st, P.target.dir ?? P.dir)];
+  if (nextV && nextV.paused) { try { nextV.currentTime = 0; } catch (_) {} }
 }
 
 // ask for a new state. urgent = user interaction (start now); otherwise wait for the loop to wrap

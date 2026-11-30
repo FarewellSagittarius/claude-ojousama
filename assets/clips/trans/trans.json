@@ -1,0 +1,262 @@
+{
+ "idle__think": {
+  "from": "idle",
+  "to": "think",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 108469589261514
+ },
+ "think__idle": {
+  "from": "think",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 63971707470722
+ },
+ "idle__talk": {
+  "from": "idle",
+  "to": "talk",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 199799188241616
+ },
+ "talk__idle": {
+  "from": "talk",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 116636467337194
+ },
+ "idle__happy": {
+  "from": "idle",
+  "to": "happy",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 206255017845574
+ },
+ "happy__idle": {
+  "from": "happy",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 78473476077296
+ },
+ "idle__shy": {
+  "from": "idle",
+  "to": "shy",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 212061765247859
+ },
+ "shy__idle": {
+  "from": "shy",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 158671837832943
+ },
+ "idle__pout": {
+  "from": "idle",
+  "to": "pout",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 158184076718089
+ },
+ "pout__idle": {
+  "from": "pout",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 223536790836050
+ },
+ "idle__sad": {
+  "from": "idle",
+  "to": "sad",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 154533655146626
+ },
+ "sad__idle": {
+  "from": "sad",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 89089378270228
+ },
+ "idle__sleep": {
+  "from": "idle",
+  "to": "sleep",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 5535533948393
+ },
+ "sleep__idle": {
+  "from": "sleep",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 195208985355056
+ },
+ "idle__walk_left": {
+  "from": "idle",
+  "to": "walk_left",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 156501814878253
+ },
+ "walk_left__idle": {
+  "from": "walk_left",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 218814720783437
+ },
+ "idle__walk_right": {
+  "from": "idle",
+  "to": "walk_right",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 170133857931635
+ },
+ "walk_right__idle": {
+  "from": "walk_right",
+  "to": "idle",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 29509125067281
+ },
+ "walk_left__walk_right": {
+  "from": "walk_left",
+  "to": "walk_right",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 125133160240377
+ },
+ "walk_right__walk_left": {
+  "from": "walk_right",
+  "to": "walk_left",
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "seed": 124022113445924
+ }
+}
