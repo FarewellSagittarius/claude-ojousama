@@ -15,9 +15,5 @@ contextBridge.exposeInMainWorld('pet', {
   probe: process.env.CLAUDE_PET_PROBE || '',
   hit: (over) => ipcRenderer.send('hit', over),
   menu: () => ipcRenderer.send('menu'),
-  bounds: () => ipcRenderer.invoke('bounds'),
-  moveTo: (x, y) => ipcRenderer.send('move-to', x, y),
-  dragStart: (gx, gy) => ipcRenderer.send('drag-start', gx, gy),
-  dragEnd: () => ipcRenderer.send('drag-end'),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, ...a) => fn(...a)),
 });

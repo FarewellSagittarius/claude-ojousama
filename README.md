@@ -22,6 +22,7 @@ Electron 透明置顶窗口，点击透明区域会穿透到下面的窗口。
 - 状态：待机 / 散步（沿任务栏走，到屏幕边缘掉头）/ 看书 / 说话 / 开心 / 害羞 / 鼓腮 / 委屈 / 睡觉（3 分钟没人理会自己睡着）
 - 交互：左键点她 → 开心或害羞；拖住头可以拎起来（钟摆摇晃），松手会掉到任务栏上压扁回弹，摔得重会鼓腮；睡着时点她会被吵醒鼓腮；右键或托盘菜单手动切换状态
 - 动画：每个状态是一段从自己关键帧出发又回到关键帧的无缝循环视频（`assets/clips/<state>.webm`），状态之间播放从 A 关键帧到 B 关键帧的过渡视频（`assets/clips/trans/`，经 idle 中转），角色始终连贯；拖拽/跌落用 sprite + 60fps 程序动画。预览：`assets/preview_transitions.gif`
+- 走路：不是原地踏步再平移窗口，而是她在镜头固定的画面里真的走过去（`scripts/world.py`），桌宠是全屏透明覆盖层、按片段的世界坐标摆放，脚不会滑。预览：`assets/preview_world_walk_left.gif`
 
 启动：`powershell -ExecutionPolicy Bypass -File app\start.ps1`
 （Electron 装在仓库外 `D:\AI\electron-runtime`，避免 node_modules 被 OneDrive 同步；别处使用可在 app/ 里 `npm install` 后 `npm start`）

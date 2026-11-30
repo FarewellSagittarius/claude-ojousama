@@ -1,8 +1,10 @@
-// Claude大小姐 renderer.
-// Every expression state is a seamless video loop that starts and ends on the state's keyframe, and
-// every change between states plays a transition clip generated from keyframe A to keyframe B, so the
-// character moves continuously: loop(A) -> [A->idle] -> [idle->B] -> loop(B). Sprites + procedural motion
-// cover what video can't (drag pendulum, falling, landing squash) and act as a fallback.
+// Claude大小姐 renderer (overlay version).
+// The window covers the work area and never moves. Her 320x330 canvas is positioned with a CSS
+// transform, and every video clip is drawn in *screen space*: clip pixel u lands at originX + u*k,
+// where originX only changes at clip boundaries. Walking clips really travel across their canvas, so
+// her feet stay exactly where the video model planted them; the canvas just follows her (its own
+// offset is compensated in the same frame, so tracking errors never show).
+// Loops start/end on the state's keyframe; transitions go keyframe A -> keyframe B.
 'use strict';
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -10,16 +12,14 @@ const W = cv.width, H = cv.height;
 const DPR = window.devicePixelRatio || 1;
 cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
 cv.style.width = W + 'px'; cv.style.height = H + 'px';
-// Offscreen layers. Fades are a premultiplied lerp ('lighter' = add) so the figure stays fully opaque
-// mid-fade; plain source-over mixing dips to ~75 % alpha and flashes the desktop through.
 function layerCanvas() { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; return c; }
 const layer = layerCanvas(), lg = layer.getContext('2d');
 const snap = layerCanvas(), sg = snap.getContext('2d');
 for (const g of [ctx, lg, sg]) g.imageSmoothingQuality = 'high';
 
 const S = 0.5;                    // 512 px sprite canvas drawn at 256 px
-const FOOT = { x: 160, y: 322 };  // feet position in the window
-const PIVOT = { x: 160, y: 16 };  // drag pivot (top of head)
+const FOOT = { x: 160, y: 322 };  // feet inside the pet canvas
+const PIVOT = { x: 160, y: 16 };  // drag pivot inside the pet canvas (top of head)
 
 // ---------- assets ----------
 const M = pet.manifest(), CM = pet.clipsMeta(), TM = pet.transMeta();
@@ -28,14 +28,26 @@ for (const d of Object.values(M.states)) for (const f of d.frames) { const i = n
 function video(rel, loop) {
   const v = document.createElement('video');
   Object.assign(v, { src: pet.url(rel), loop, muted: true, playsInline: true, preload: 'auto' });
-  v.ready = false;
-  const onFrame = () => { v.ready = true; v.requestVideoFrameCallback(onFrame); };
+  // mt = media time of the frame actually presented; wraps counts loop restarts (for world travel)
+  v.ready = false; v.mt = 0; v.wraps = 0;
+  const onFrame = (_now, md) => {
+    if (v.ready && md.mediaTime + 0.2 < v.mt) v.wraps++;
+    v.mt = md.mediaTime; v.ready = true;
+    v.requestVideoFrameCallback(onFrame);
+  };
   v.requestVideoFrameCallback(onFrame);
   return v;
 }
+// normalise metadata: old in-place clips become "world" clips with no travel
+function norm(m) {
+  if (!m) return m;
+  if (m.world) return m;
+  const sz = m.size || 640;
+  return { ...m, size: [sz, sz], foot0: m.foot || [sz / 2, sz - 30], end_dx: 0, track_x: null };
+}
 const loops = {}, trans = {};
-for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) loops[k] = video(`clips/${k}.webm`, true);
-for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) trans[k] = video(`clips/trans/${k}.webm`, false);
+for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) { CM[k] = norm(CM[k]); loops[k] = video(`clips/${k}.webm`, true); }
+for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }
 const has = (k) => !!img[k];
 
 // ---------- helpers ----------
@@ -44,54 +56,69 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (x) => x * x * (3 - 2 * x);
 function pick(w) { let r = Math.random() * Object.values(w).reduce((a, b) => a + b, 0); for (const [k, x] of Object.entries(w)) if ((r -= x) <= 0) return k; return 'idle'; }
+const SW = () => window.innerWidth, SH = () => window.innerHeight;
+const groundY = () => SH() - 6;
 
 // ---------- state ----------
 const P = {
   mode: 'ground',               // ground | drag | fall
-  state: 'idle', dir: -1,       // logical state; dir for walking (-1 left, +1 right)
+  state: 'idle', dir: -1,
   since: 0, until: rand(8, 14),
   auto: true, lastTouch: now_(),
-  anim: { kind: 'sprite' },     // {kind:'loop', key, v} | {kind:'trans', name, v} | {kind:'sprite'}
-  plan: [], target: null,       // remaining transition names and the state they lead to
-  pending: null,                // non-urgent change waiting for the loop to wrap onto its keyframe
-  lastT: 0,
+  anim: { kind: 'sprite' },     // {kind:'loop'|'trans', key|name, v, m}
+  plan: [], target: null, pending: null, lastT: 0,
+  anchorX: 0,                   // screen x of the figure anchor at the start of the current clip
+  cx: 0, cy: 0,                 // pet canvas top-left in the window
   fade: 1, fadeDur: 0.22, holdUntil: 0,
   blink: { next: rand(2, 5), t: -1 },
   talk: { open: true, next: 0 },
-  walk: { phase: 0, x: 0, y: 0, minX: 0, maxX: 0 },
+  walk: { phase: 0 },
   swing: { th: 0, w: 0, lastX: null, lastA: 0, vx: 0, t: 0 },
-  fall: { x: 0, y: 0, vy: 0, ground: 0 },
+  fall: { vy: 0 },
   squash: { v: 1, vel: 0 },
   hop: 0, zz: [],
 };
 const vkey = (st, dir = P.dir) => (st === 'walk' ? (dir < 0 ? 'walk_left' : 'walk_right') : st);
+const kOf = (m) => S / m.scale_vs_sprite;
+
+function home() { P.anchorX = SW() - 200; }
+home();
 
 function snapshot(now, dur = 0.22) {
   sg.setTransform(1, 0, 0, 1, 0, 0);
   sg.clearRect(0, 0, snap.width, snap.height);
   sg.drawImage(cv, 0, 0);
-  P.fade = 0; P.fadeDur = dur; P.holdUntil = now + 0.6;   // hold (max 0.6 s) until the next video has a frame
+  P.snapCx = P.cx; P.snapCy = P.cy;            // the snapshot stays where it was on screen
+  P.fade = 0; P.fadeDur = dur; P.holdUntil = now + 0.6;
 }
 function stopVideos(except) {
   for (const v of [...Object.values(loops), ...Object.values(trans)]) if (v !== except && !v.paused) v.pause();
 }
-function startVideo(v) { v.ready = false; v.currentTime = 0; v.play().catch(() => {}); stopVideos(v); }
+function startVideo(v) { v.ready = false; v.wraps = 0; v.mt = 0; v.currentTime = 0; v.play().catch(() => {}); stopVideos(v); }
 
-// enter the loop (or sprite fallback) of a state; the loop starts on the keyframe the transition ended on
-async function enterState(st, now = now_(), fadeDur = 0.06) {
-  P.state = st; P.since = now; P.plan = []; P.target = null; P.pending = null;
-  P.until = now + (st === 'walk' ? rand(5, 10) : st === 'sleep' ? 1e9 : rand(7, 15));
-  snapshot(now, fadeDur);
-  const v = loops[vkey(st)];
-  if (v) { P.anim = { kind: 'loop', key: vkey(st), v }; startVideo(v); P.lastT = 0; }
-  else { P.anim = { kind: 'sprite' }; stopVideos(); }
-  if (st === 'walk') {
-    const b = await pet.bounds();
-    Object.assign(P.walk, { x: b.win.x, y: b.win.y, minX: b.work.x - 20, maxX: b.work.x + b.work.width - W + 20 });
-  }
+// track offset (clip px) of the figure vs frame 0 at media time t
+function trackAt(m, t) {
+  if (!m.track_x) return 0;
+  const f = clamp(t * m.fps, 0, m.track_x.length - 1), i = Math.floor(f), j = Math.min(i + 1, m.track_x.length - 1);
+  return m.track_x[i] + (m.track_x[j] - m.track_x[i]) * (f - i);
+}
+// where the figure anchor is on screen right now (used to hand over between clips)
+function figureX() {
+  const a = P.anim;
+  if (P.mode !== 'ground' || a.kind === 'sprite' || !a.m) return P.anchorX;
+  const k = kOf(a.m);
+  return P.anchorX + (a.v.wraps * a.m.end_dx + trackAt(a.m, a.v.mt)) * k;
 }
 
-// transition route from the current visual key to the target's: direct, else via idle
+function enterState(st, now = now_(), fadeDur = 0.06) {
+  P.state = st; P.since = now; P.plan = []; P.target = null; P.pending = null;
+  P.until = now + (st === 'walk' ? rand(8, 16) : st === 'sleep' ? 1e9 : rand(7, 15));
+  snapshot(now, fadeDur);
+  const v = loops[vkey(st)];
+  if (v) { P.anim = { kind: 'loop', key: vkey(st), v, m: CM[vkey(st)] }; startVideo(v); P.lastT = 0; }
+  else { P.anim = { kind: 'sprite' }; stopVideos(); }
+}
+
 function route(fromK, toK) {
   if (fromK === toK) return [];
   if (trans[`${fromK}__${toK}`]) return [`${fromK}__${toK}`];
@@ -101,60 +128,45 @@ function route(fromK, toK) {
 
 function playNextTrans(now) {
   const name = P.plan.shift();
-  snapshot(now, 0.06);                       // endpoints match, so this is only a guard against a late first frame
-  P.anim = { kind: 'trans', name, v: trans[name] };
+  snapshot(now, 0.06);
+  P.anim = { kind: 'trans', name, v: trans[name], m: TM[name] };
   startVideo(trans[name]);
-  // pre-decode the next leg and the target loop so the hand-over doesn't wait on a seek (was 40-55 ms)
   const nextV = P.plan.length ? trans[P.plan[0]] : P.target && loops[vkey(P.target.st, P.target.dir ?? P.dir)];
   if (nextV && nextV.paused) { try { nextV.currentTime = 0; } catch (_) {} }
 }
 
-// ask for a new state. urgent = user interaction (start now); otherwise wait for the loop to wrap
+// hand-over point: the figure's anchor becomes the next clip's frame-0 anchor
+function handOver(completedCycles) {
+  const a = P.anim;
+  if (a.kind === 'sprite' || !a.m) return;
+  const k = kOf(a.m);
+  P.anchorX += (completedCycles ? a.v.wraps * a.m.end_dx : 0) * k;
+}
+
 function request(st, { urgent = false, dir } = {}) {
   const now = now_();
   if (st === 'walk' && dir === undefined) dir = pickWalkDir();
   if (P.mode !== 'ground') { P.state = st; if (dir) P.dir = dir; return; }
-  if (P.anim.kind === 'trans') { P.target = { st, dir }; return; }   // re-routed when the transition ends
+  if (P.anim.kind === 'trans') { P.target = { st, dir }; return; }
   const fromK = P.anim.kind === 'loop' ? P.anim.key : vkey(P.state);
   const toK = vkey(st, dir ?? P.dir);
   const path = route(fromK, toK);
   if (path && path.length === 0 && st === P.state) return;
-  if (!path || P.anim.kind !== 'loop') { if (dir) P.dir = dir; enterState(st, now, 0.22); return; }
-  const go = () => { if (dir) P.dir = dir; P.plan = path.slice(); P.target = { st, dir }; P.pending = null; playNextTrans(now_()); };
-  if (urgent) { snapshot(now, 0.18); go(); P.fadeDur = 0.18; }       // short blend from mid-loop into the transition
-  else P.pending = go;
+  const go = (atWrap) => {
+    if (atWrap) handOver(true); else P.anchorX = figureX();
+    if (dir) P.dir = dir;
+    if (!path || P.anim.kind !== 'loop') { enterState(st, now_(), 0.22); return; }
+    P.plan = path.slice(); P.target = { st, dir }; P.pending = null; playNextTrans(now_());
+  };
+  if (urgent || P.anim.kind !== 'loop') { snapshot(now, 0.18); go(false); P.fadeDur = 0.18; }
+  else P.pending = () => go(true);
 }
 
-let B = null;                                        // cached window/work-area bounds
-async function refreshBounds() { B = await pet.bounds(); }
-refreshBounds(); setInterval(refreshBounds, 1000);
 function pickWalkDir() {
-  if (!B) return Math.random() < 0.5 ? -1 : 1;
-  if (B.win.x < B.work.x + 120) return 1;
-  if (B.win.x > B.work.x + B.work.width - W - 120) return -1;
+  const x = figureX();
+  if (x < 260) return 1;
+  if (x > SW() - 260) return -1;
   return Math.random() < 0.5 ? -1 : 1;
-}
-
-
-// Window travel locked to the planted foot: clips.json carries, per video frame, how far the foot on the
-// ground slides (clip px). Integrating that over the video's own clock keeps her feet glued to the
-// taskbar -- no skating while her feet pause, no slow-motion while she steps quickly.
-const groundCum = {};
-function groundDist(key, f) {
-  const g = CM[key].ground_px;
-  if (!groundCum[key]) { const c = [0]; for (const x of g) c.push(c[c.length - 1] + x); groundCum[key] = c; }
-  const c = groundCum[key], n = g.length, i = Math.floor(f) % n;
-  return c[i] + (f - Math.floor(f)) * g[i];
-}
-function groundStep(a) {
-  const m = CM[a.key];
-  if (!m || !m.ground_px) return 46 / 60;                     // old clips: constant speed
-  const f = a.v.currentTime * m.fps;
-  const prev = a.gf ?? f;
-  a.gf = f;
-  let d = groundDist(a.key, f) - groundDist(a.key, prev);
-  if (f < prev) d += groundCum[a.key][m.ground_px.length];    // the loop wrapped
-  return Math.max(0, d) * S / m.scale_vs_sprite;
 }
 
 // ---------- per-frame logic ----------
@@ -164,51 +176,42 @@ function step(now, dt) {
   sw.w += (-50 * sw.th - 5 * sw.w - sw.lastA / 260) * dt; sw.th = clamp(sw.th + sw.w * dt, -0.7, 0.7); sw.lastA *= 0.6;
 
   if (P.mode === 'fall') {
-    const f = P.fall; f.vy += 2600 * dt; f.y += f.vy * dt;
-    if (f.y >= f.ground) {
-      f.y = f.ground; pet.moveTo(f.x, f.y); P.mode = 'ground';
-      sq.v = clamp(1 - f.vy / 6000, 0.78, 0.95); sq.vel = 0;
-      enterState(f.vy > 1400 ? 'pout' : 'idle', now, 0.2);
-    } else pet.moveTo(f.x, f.y);
+    P.fall.vy += 2600 * dt; P.cy += P.fall.vy * dt;
+    const landTop = groundY() - FOOT.y;
+    if (P.cy >= landTop) {
+      P.cy = landTop; P.mode = 'ground'; P.anchorX = P.cx + FOOT.x;
+      sq.v = clamp(1 - P.fall.vy / 6000, 0.78, 0.95); sq.vel = 0;
+      enterState(P.fall.vy > 1400 ? 'pout' : 'idle', now, 0.2);
+    }
     return;
   }
   if (P.mode !== 'ground') return;
 
   const a = P.anim;
-  // transition finished -> next leg, or the target loop (which starts on the same keyframe)
   if (a.kind === 'trans' && a.v.ended) {
+    P.anchorX += a.m.end_dx * kOf(a.m);            // the end keyframe sits end_dx further on
     if (P.plan.length) playNextTrans(now);
-    else {
-      const t = P.target || { st: P.state };
-      if (t.dir) P.dir = t.dir;
-      enterState(t.st, now);
-    }
+    else { const t = P.target || { st: P.state }; if (t.dir) P.dir = t.dir; enterState(t.st, now); }
     return;
   }
-  // loop wrapped onto its keyframe -> a waiting change can start without any visible cut
-  if (a.kind === 'loop') {
-    const t = a.v.currentTime;
-    if (P.pending && (t < P.lastT - 0.5 || (a.v.duration && t > a.v.duration - 0.04))) P.pending();
-    P.lastT = t;
-  }
+  if (a.kind === 'loop' && P.pending && a.v.wraps > (P.pendingW ?? a.v.wraps)) { const f = P.pending; P.pending = null; f(); return; }
+  if (a.kind === 'loop' && P.pending && P.pendingW === undefined) P.pendingW = a.v.wraps;
+  if (!P.pending) P.pendingW = undefined;
 
-  if (P.state === 'walk' && P.anim.kind === 'loop') {
-    P.walk.x += P.dir * groundStep(P.anim);
-    if ((P.dir < 0 && P.walk.x < P.walk.minX) || (P.dir > 0 && P.walk.x > P.walk.maxX)) {
-      P.walk.x = clamp(P.walk.x, P.walk.minX, P.walk.maxX);
-      request('walk', { urgent: true, dir: -P.dir });          // turn around (turn transition clip)
-    }
-    pet.moveTo(P.walk.x, P.walk.y);
-  } else if (P.state === 'walk' && P.anim.kind === 'sprite') {
-    P.walk.phase += dt * 7; P.walk.x += P.dir * 46 * dt;
-    if (P.walk.x < P.walk.minX || P.walk.x > P.walk.maxX) { P.dir *= -1; P.walk.x = clamp(P.walk.x, P.walk.minX, P.walk.maxX); }
-    pet.moveTo(P.walk.x, P.walk.y);
+  // walking: turn around before the next cycle would carry her off screen (decided at the cycle wrap)
+  if (P.state === 'walk' && a.kind === 'loop' && a.m.world && !P.pending) {
+    const next = P.anchorX + (a.v.wraps + 2) * a.m.end_dx * kOf(a.m);
+    if (next < 120 || next > SW() - 120) request('walk', { dir: -P.dir });
+  }
+  if (P.state === 'walk' && a.kind === 'sprite') {
+    P.walk.phase += dt * 7; P.anchorX += P.dir * 46 * dt;
+    if (P.anchorX < 140 || P.anchorX > SW() - 140) P.dir *= -1;
   }
   if (P.state === 'talk' && now >= P.talk.next) { P.talk.open = !P.talk.open; P.talk.next = now + rand(0.09, 0.22); }
-  P.hop = P.state === 'happy' && P.anim.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
-  if (P.state === 'sleep' && P.anim.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
+  P.hop = P.state === 'happy' && a.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
+  if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
 
-  if (P.auto && now > P.until && !P.pending && P.anim.kind !== 'trans') {
+  if (P.auto && now > P.until && !P.pending && a.kind !== 'trans') {
     if (now - P.lastTouch > 180) request('sleep');
     else {
       const next = pick({ idle: 30, walk: 24, think: 14, talk: 6, happy: 6, shy: 6, pout: 4, sad: 3 });
@@ -217,7 +220,17 @@ function step(now, dt) {
   }
 }
 
-// ---------- drawing ----------
+// ---------- placement + drawing ----------
+// choose the canvas position for this frame (integer px), then draw clips compensated for it
+function place(now) {
+  if (P.mode === 'drag' || P.mode === 'fall') return;          // set by the mouse / gravity
+  const a = P.anim;
+  let fx = P.anchorX;
+  if ((a.kind === 'loop' || a.kind === 'trans') && a.m && a.v.ready) fx = figureX();
+  P.cx = Math.round(fx - FOOT.x);
+  P.cy = Math.round(groundY() - FOOT.y);
+}
+
 function baseKey() {
   if (P.mode !== 'ground') return 'drag/open';
   if (P.state === 'walk') return 'walk/' + ['step_l', 'open', 'step_r', 'open'][Math.floor(P.walk.phase) % 4];
@@ -236,28 +249,31 @@ function blinkWeight(now) {
   return 0;
 }
 
-// sprite (512 canvas, feet at 256,500) or video (meta: scale_vs_sprite, foot, size) into context g
-function drawFrame(g, source, alpha, now, meta) {
-  if (!source || alpha <= 0.001) return;
-  if (source instanceof HTMLImageElement && !source.complete) return;
-  g.save();
-  g.globalAlpha = alpha;
+function drawSprite(g, source, alpha, now) {
+  if (!source || alpha <= 0.001 || !source.complete) return;
+  g.save(); g.globalAlpha = alpha;
   if (P.mode !== 'ground') {
     g.translate(PIVOT.x, PIVOT.y); g.rotate(P.swing.th);
     g.drawImage(source, -256 * S, -24 * S, 512 * S, 512 * S);
-  } else if (meta) {
-    g.translate(FOOT.x, FOOT.y);
-    g.scale(2 - P.squash.v, P.squash.v);
-    const k = S / meta.scale_vs_sprite;
-    g.drawImage(source, -meta.foot[0] * k, -meta.foot[1] * k, meta.size * k, meta.size * k);
   } else {
     const breathe = P.state === 'sleep' ? 0.022 * Math.sin(now * 2 * Math.PI / 4.2) : 0.011 * Math.sin(now * 2 * Math.PI / 3.1);
-    const sway = P.state === 'idle' || P.state === 'think' ? 0.012 * Math.sin(now * 2 * Math.PI / 5.3) : 0;
     const bob = P.state === 'walk' ? -Math.abs(Math.sin(P.walk.phase * Math.PI / 2)) * 3.5 : -P.hop;
-    g.translate(FOOT.x, FOOT.y + bob); g.rotate(sway);
+    g.translate(FOOT.x, FOOT.y + bob);
     g.scale((2 - P.squash.v) * (1 - breathe * 0.4), P.squash.v * (1 + breathe));
     g.drawImage(source, -256 * S, -500 * S, 512 * S, 512 * S);
   }
+  g.restore();
+}
+
+// a clip frame in screen space: clip pixel u -> anchorX + (u - foot0x + wraps*end_dx)*k
+function drawClip(g, a) {
+  const m = a.m, k = kOf(m);
+  const originX = P.anchorX + (a.v.wraps * m.end_dx - m.foot0[0]) * k;
+  const originY = groundY() - m.foot0[1] * k;
+  g.save();
+  // landing squash around the feet (in canvas coordinates)
+  g.translate(FOOT.x, FOOT.y); g.scale(2 - P.squash.v, P.squash.v); g.translate(-FOOT.x, -FOOT.y);
+  g.drawImage(a.v, originX - P.cx, originY - P.cy, m.size[0] * k, m.size[1] * k);
   g.restore();
 }
 
@@ -267,26 +283,28 @@ function composeLayer(now) {
   lg.globalCompositeOperation = 'source-over';
   const a = P.anim;
   if (P.mode === 'ground' && (a.kind === 'loop' || a.kind === 'trans')) {
-    const meta = a.kind === 'loop' ? CM[a.key] : TM[a.name];
-    if (a.v.ready && a.v.readyState >= 2) { drawFrame(lg, a.v, 1, now, meta); return true; }
-    if (now < P.holdUntil) return false;      // keep showing the last frame until the video has one
+    if (a.v.ready && a.v.readyState >= 2) { drawClip(lg, a); return true; }
+    if (now < P.holdUntil) return false;
   }
   const key = baseKey();
   const blinkKey = key.replace(/\/(open|step_l|step_r)$/, '/blink');
   const bw = P.mode === 'ground' && has(blinkKey) && !/step_/.test(key) ? blinkWeight(now) : 0;
-  drawFrame(lg, img[key], 1 - bw, now);
-  if (bw > 0) { lg.globalCompositeOperation = 'lighter'; drawFrame(lg, img[blinkKey], bw, now); lg.globalCompositeOperation = 'source-over'; }
+  drawSprite(lg, img[key], 1 - bw, now);
+  if (bw > 0) { lg.globalCompositeOperation = 'lighter'; drawSprite(lg, img[blinkKey], bw, now); lg.globalCompositeOperation = 'source-over'; }
   return true;
 }
 
 function render(now, dt) {
+  place(now);
   const ready = composeLayer(now);
   if (ready && P.fade < 1) P.fade = Math.min(1, P.fade + dt / P.fadeDur);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (P.fade < 1) {
     const e = ease(P.fade);
-    ctx.globalAlpha = 1 - e; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(snap, 0, 0);
+    // the snapshot keeps its old screen position even if the canvas moved since
+    ctx.globalAlpha = 1 - e; ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(snap, Math.round((P.snapCx - P.cx) * DPR), Math.round((P.snapCy - P.cy) * DPR));
     ctx.globalAlpha = e; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(layer, 0, 0);
   } else {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(layer, 0, 0);
@@ -297,6 +315,7 @@ function render(now, dt) {
   P.zz = P.zz.filter((z) => now - z.t < 2.6);
   for (const z of P.zz) { const e = now - z.t; ctx.globalAlpha = Math.sin(Math.PI * e / 2.6); ctx.fillText('z', z.x + 14 * Math.sin(e * 2), z.y - e * 26); }
   ctx.restore();
+  cv.style.transform = `translate(${P.cx}px, ${P.cy}px)`;
 }
 
 let last = now_();
@@ -306,69 +325,60 @@ function loop(ms) {
   requestAnimationFrame(loop);
 }
 
-// ---------- input ----------
+// ---------- input (the overlay forwards mouse moves; we only grab the mouse over her pixels) ----------
 let over = false, down = null;
 function opaqueAt(x, y) {
-  if (x < 0 || y < 0 || x >= W || y >= H) return false;
-  return ctx.getImageData(Math.floor(x * DPR), Math.floor(y * DPR), 1, 1).data[3] > 24;
+  const lx = x - P.cx, ly = y - P.cy;
+  if (lx < 0 || ly < 0 || lx >= W || ly >= H) return false;
+  return ctx.getImageData(Math.floor(lx * DPR), Math.floor(ly * DPR), 1, 1).data[3] > 24;
 }
 window.addEventListener('mousemove', (e) => {
-  if (P.mode === 'drag') return;
-  const o = opaqueAt(e.offsetX, e.offsetY);
+  if (P.mode === 'drag') {
+    const now = now_(), sw = P.swing;
+    if (sw.lastX !== null) { const dtt = Math.max(1 / 240, now - sw.t), v = (e.clientX - sw.lastX) / dtt; sw.lastA = clamp((v - sw.vx) / dtt, -60000, 60000); sw.vx = v; }
+    sw.lastX = e.clientX; sw.t = now;
+    P.cx = Math.round(e.clientX - PIVOT.x); P.cy = Math.round(e.clientY - PIVOT.y - 6);
+    return;
+  }
+  const o = opaqueAt(e.clientX, e.clientY);
   if (o !== over) { over = o; pet.hit(o); }
-  if (down && !down.dragging && Math.hypot(e.screenX - down.x, e.screenY - down.y) > 5) {
+  if (down && !down.dragging && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) {
     down.dragging = true;
     const now = now_();
     snapshot(now, 0.15); stopVideos();
     P.mode = 'drag'; P.plan = []; P.pending = null; P.lastTouch = now;
-    pet.dragStart(PIVOT.x, PIVOT.y + 6);
-    P.swing.lastX = null;
+    P.swing.lastX = null; P.swing.vx = 0;
+    P.cx = Math.round(e.clientX - PIVOT.x); P.cy = Math.round(e.clientY - PIVOT.y - 6);
   }
 });
-window.addEventListener('mousedown', (e) => {
-  if (e.button === 0) down = { x: e.screenX, y: e.screenY, dragging: false };
-});
-window.addEventListener('mouseup', async (e) => {
+window.addEventListener('mousedown', (e) => { if (e.button === 0) down = { x: e.clientX, y: e.clientY, dragging: false }; });
+window.addEventListener('mouseup', (e) => {
   if (e.button !== 0 || !down) return;
   const now = now_();
   P.lastTouch = now;
-  if (down.dragging) {
-    pet.dragEnd();
-    const b = await pet.bounds();
-    Object.assign(P.fall, { x: b.win.x, y: b.win.y, vy: 0, ground: b.work.y + b.work.height - H });
-    P.mode = 'fall';
-  } else if (P.state === 'sleep') {
-    request('pout', { urgent: true });                // woken up: wakes, stands, grumbles
-  } else {
-    request(Math.random() < 0.7 ? 'happy' : 'shy', { urgent: true });
-  }
+  if (down.dragging) { P.mode = 'fall'; P.fall.vy = 0; }
+  else if (P.state === 'sleep') request('pout', { urgent: true });
+  else request(Math.random() < 0.7 ? 'happy' : 'shy', { urgent: true });
   down = null;
 });
 window.addEventListener('contextmenu', (e) => { e.preventDefault(); pet.menu(); });
-
-pet.on('drag-pos', (sx) => {
-  const sw = P.swing, now = now_();
-  if (sw.lastX !== null) {
-    const dt = Math.max(1 / 120, now - sw.t), v = (sx - sw.lastX) / dt;
-    sw.lastA = clamp((v - sw.vx) / dt, -60000, 60000); sw.vx = v;
-  } else sw.vx = 0;
-  sw.lastX = sx; sw.t = now;
-});
 pet.on('set-state', (st) => { P.lastTouch = now_(); if (P.mode === 'ground') request(st, { urgent: true }); });
 pet.on('auto', (on) => { P.auto = on; });
+pet.on('home', () => { if (P.mode === 'ground') { home(); enterState('idle', now_(), 0.3); } });
 
 enterState('idle', now_(), 0.4);
 requestAnimationFrame(loop);
 
-// ---------- debug probe: CLAUDE_PET_PROBE="idle,happy,..." cycles states (urgent) and logs coverage ----------
+// ---------- debug probe ----------
 if (pet.probe) {
   const seq = pet.probe.split(','); let k = 0;
   P.auto = false;
-  setInterval(() => { const st = seq[k++ % seq.length]; console.log('SWITCH ' + st); request(st, { urgent: true }); }, 3000);
+  setInterval(() => { const st = seq[k++ % seq.length]; console.log('SWITCH ' + st); request(st, { urgent: !st.endsWith('~') }); }, 3000);
   const probeLoop = () => {
     const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
     let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i];
-    console.log('COV ' + now_().toFixed(3) + ' ' + P.state + ':' + P.anim.kind + ' ' + (a / 255 | 0));
+    const an = P.anim;
+    console.log('COV ' + now_().toFixed(3) + ' ' + P.state + ':' + an.kind + ' ' + (a / 255 | 0) + ' cx=' + P.cx + ' fx=' + figureX().toFixed(1) + ' w=' + (an.v ? an.v.wraps : '-') + ' mt=' + (an.v ? an.v.mt.toFixed(3) : '-'));
     requestAnimationFrame(probeLoop);
   };
   requestAnimationFrame(probeLoop);
