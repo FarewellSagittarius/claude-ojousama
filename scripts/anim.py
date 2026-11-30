@@ -91,6 +91,29 @@ def merge(src: Image.Image, edit: Image.Image):
     return out, {"head_changed": round(head_changed, 3), "body_drift": round(drift, 3)}
 
 
+def merge_auto(src: Image.Image, edit_rgba: Image.Image, open_px: int = 7, grow: int = 31, feather: int = 10):
+    """Take RGB+alpha from the edit wherever it really changed (e.g. a moved arm).
+
+    Change mask = RGBA difference > threshold, morphologically opened to drop the
+    scattered low-level repaint noise, then grown and feathered.
+    """
+    import numpy as np
+    e = edit_rgba.convert("RGBA").resize(src.size)
+    da = ImageChops.difference(on_white(src), on_white(e)).convert("L")
+    dal = ImageChops.difference(src.getchannel("A"), e.getchannel("A"))
+    ch = ImageChops.lighter(da, dal).point(lambda v: 255 if v > 40 else 0)
+    ch = ch.filter(ImageFilter.MinFilter(open_px)).filter(ImageFilter.MaxFilter(open_px))
+    ch = ch.filter(ImageFilter.MaxFilter(grow)).filter(ImageFilter.GaussianBlur(feather))
+    m = np.asarray(ch, dtype=np.float32)[..., None] / 255
+    s_ = np.asarray(src.convert("RGBA"), dtype=np.float32) / 255
+    e_ = np.asarray(e, dtype=np.float32) / 255
+    sa, ea = s_[..., 3:], e_[..., 3:]
+    oa = sa * (1 - m) + ea * m
+    rgb = (s_[..., :3] * sa * (1 - m) + e_[..., :3] * ea * m) / np.maximum(oa, 1e-4)
+    out = np.concatenate([rgb, oa], -1).clip(0, 1)
+    return Image.fromarray((out * 255).astype(np.uint8), "RGBA"), {"region": "auto", "changed": round(float((m > 0.5).mean()), 3)}
+
+
 def edit(src_path: Path, instruction: str, tag: str) -> Image.Image:
     name = f"_anim_{tag}"
     # flatten on white: LoadImage drops alpha and would expose garbage RGB under transparent pixels
@@ -134,7 +157,12 @@ def main():
                 continue
             spec = instr if isinstance(instr, dict) else {"prompt": instr}
             raw = edit(d / "_key.png", spec["prompt"], f"{st}_{fname}")
-            if spec.get("region") == "legs":
+            if spec.get("region") == "auto":
+                raw_path = OUT / "frames" / "_edit_raw" / f"{st}_{fname}.png"
+                derive.cutout([str(raw_path)])
+                cut = Image.open(OUT / "cutout" / raw_path.name)
+                im, r = merge_auto(key, cut)
+            elif spec.get("region") == "legs":
                 raw_path = OUT / "frames" / "_edit_raw" / f"{st}_{fname}.png"
                 derive.cutout([str(raw_path)])
                 cut = Image.open(OUT / "cutout" / raw_path.name)

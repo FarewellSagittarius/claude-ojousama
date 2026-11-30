@@ -1,0 +1,9 @@
+{
+  "name": "claude-pet",
+  "version": "0.1.0",
+  "description": "Claude大小姐 desktop pet (unofficial fan project, CC BY-NC-SA 4.0)",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "^45.5.0" }
+}
