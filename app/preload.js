@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('pet', {
   manifest: () => JSON.parse(fs.readFileSync(path.join(ASSETS, 'sprites', 'manifest.json'), 'utf8')),
   url: (rel) => pathToFileURL(path.join(ASSETS, rel)).href,
   exists: (rel) => fs.existsSync(path.join(ASSETS, rel)),
+  clipsMeta: () => { const f = path.join(ASSETS, 'clips', 'clips.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; },
   hit: (over) => ipcRenderer.send('hit', over),
   menu: () => ipcRenderer.send('menu'),
   bounds: () => ipcRenderer.invoke('bounds'),

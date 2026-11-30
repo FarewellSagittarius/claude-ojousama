@@ -16,9 +16,10 @@ const PIVOT = { x: 160, y: 16 };  // drag pivot (top of head) in the window
 const M = pet.manifest();
 const img = {};                   // "state/frame" -> HTMLImageElement
 const clip = {};                  // state -> HTMLVideoElement
+const CM = pet.clipsMeta();       // state -> {scale_vs_sprite, foot:[x,y], size}
 for (const [st, d] of Object.entries(M.states)) {
   for (const f of d.frames) { const i = new Image(); i.src = pet.url('sprites/' + f); img[f.replace('.png', '')] = i; }
-  if (pet.exists(`clips/${st}.webm`)) {
+  if (CM[st] && pet.exists(`clips/${st}.webm`)) {
     const v = document.createElement('video');
     Object.assign(v, { src: pet.url(`clips/${st}.webm`), loop: true, muted: true, playsInline: true });
     clip[st] = v;
@@ -149,10 +150,14 @@ function drawFrame(source, alpha, now) {
     const sway = P.state === 'idle' || P.state === 'think' ? 0.012 * Math.sin(now * 2 * Math.PI / 5.3) : 0;
     const bob = P.state === 'walk' ? -Math.abs(Math.sin(P.walk.phase * Math.PI / 2)) * 3.5 : -P.hop;
     const sy = P.squash.v * (1 + breathe), sx = (2 - P.squash.v) * (1 - breathe * 0.4);
+    const isClip = source instanceof HTMLVideoElement;
     ctx.translate(FOOT.x, FOOT.y + bob);
-    ctx.rotate(sway);
-    ctx.scale(sx, sy);
-    ctx.drawImage(source, -256 * S, -500 * S, 512 * S, 512 * S);   // sprite feet anchor (256,500)
+    if (!isClip) ctx.rotate(sway);
+    ctx.scale(isClip ? 2 - P.squash.v : sx, isClip ? P.squash.v : sy);   // clips carry their own breathing
+    if (isClip) {
+      const m = CM[P.state], k = S / m.scale_vs_sprite;
+      ctx.drawImage(source, -m.foot[0] * k, -m.foot[1] * k, m.size * k, m.size * k);
+    } else ctx.drawImage(source, -256 * S, -500 * S, 512 * S, 512 * S);   // sprite feet anchor (256,500)
   }
   ctx.restore();
 }
