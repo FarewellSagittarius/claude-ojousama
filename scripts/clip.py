@@ -96,6 +96,22 @@ def key_green(rgb: np.ndarray) -> np.ndarray:
     return out.clip(0, 255).astype(np.uint8)
 
 
+def stabilize(frames: list) -> list:
+    """Remove horizontal drift: keep the upper-body centre where it is in frame 0 (vertical bob stays)."""
+    def cx(f):
+        a = f[..., 3] > 128
+        rows = np.where(a.any(1))[0]
+        top = a[rows.min(): rows.min() + int((rows.max() - rows.min()) * 0.4)]
+        cols = np.where(top.any(0))[0]
+        return (cols.min() + cols.max()) / 2
+    c0 = cx(frames[0])
+    out = []
+    for f in frames:
+        dx = int(round(c0 - cx(f)))
+        out.append(np.roll(f, dx, axis=1) if dx else f)
+    return out
+
+
 def postprocess(state: str, files: list[str], meta: dict) -> Path:
     d = OUTC / state
     if d.exists():
@@ -103,8 +119,11 @@ def postprocess(state: str, files: list[str], meta: dict) -> Path:
     (d / "rgba").mkdir(parents=True)
     frames = [Image.open(derive.COMFY / "output" / f).convert("RGB") for f in sorted(files)]
     frames = frames[:-1]                              # last == first: drop it for a seamless loop
-    for i, fr in enumerate(frames):
-        Image.fromarray(key_green(np.asarray(fr)), "RGBA").save(d / "rgba" / f"{i:03d}.png")
+    keyed = [key_green(np.asarray(fr)) for fr in frames]
+    if state.startswith("walk"):
+        keyed = stabilize(keyed)                      # walking in place: the window does the travelling
+    for i, k in enumerate(keyed):
+        Image.fromarray(k, "RGBA").save(d / "rgba" / f"{i:03d}.png")
     # review sheet: every 8th frame on a dark background
     picks = list(range(0, len(frames), 8))
     sheet = Image.new("RGB", (len(picks) * 200, 200), (36, 38, 46))

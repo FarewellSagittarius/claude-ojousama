@@ -106,6 +106,18 @@
         "B01_表情_自然微笑",
         "D06_道具_皮面纹章书"
       ]
+    },
+    "walk_left": {
+      "prompt": "Keep exactly the same chibi proportions as image 1: about 2.5 heads tall, big head, small body, short legs. She walks toward the left side of the image, three-quarter view with her face and body turned to the left: a short cute stride, one small boot forward and the other behind, arms swinging a little, the leather book tucked under one arm, cheerful face.",
+      "extra_refs": [
+        "D06_道具_皮面纹章书"
+      ]
+    },
+    "walk_right": {
+      "prompt": "Keep exactly the same chibi proportions as image 1: about 2.5 heads tall, big head, small body, short legs. She walks toward the right side of the image, three-quarter view with her face and body turned to the right: a short cute stride, one small boot forward and the other behind, arms swinging a little, the leather book tucked under one arm, cheerful face.",
+      "extra_refs": [
+        "D06_道具_皮面纹章书"
+      ]
     }
   }
 }
