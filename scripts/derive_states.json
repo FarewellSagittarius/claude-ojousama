@@ -23,6 +23,6 @@
     "pout":  {"prompt": "She pouts with puffed cheeks, arms crossed, slightly annoyed.", "extra_refs": ["B05_表情_鼓腮"]},
     "sad":   {"prompt": "She looks aggrieved and teary, hugging the book to her chest.", "extra_refs": ["B08_表情_委屈", "D06_道具_皮面纹章书"]},
     "sleep": {"prompt": "She sits on the ground with legs folded to the side, hugging the book, dozing off with eyes closed and head tilted.", "extra_refs": ["B06_表情_闭眼轻笑", "D06_道具_皮面纹章书"]},
-    "drag":  {"prompt": "She is lifted up into the air by the back of her collar, legs dangling, surprised wide eyes, arms flailing a little.", "extra_refs": ["B03_表情_惊讶"]}
+    "drag":  {"prompt": "She is picked up and floating in mid-air: both feet clearly off the ground with toes pointing down, legs dangling loosely, knees slightly bent, arms spread out to the sides, surprised wide eyes and a small open mouth. No ground, no shadow.", "extra_refs": ["B03_表情_惊讶"]}
   }
 }

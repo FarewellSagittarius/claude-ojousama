@@ -1,0 +1,27 @@
+{
+  "_note": "Keyframe picks and per-frame edits decided in docs/review/. Paths are relative to outputs/.",
+  "edit_suffix": " Keep everything else exactly the same: same pose, same outfit, same hair, same position and size, same art style.",
+  "states": {
+    "idle":  {"key": "derive/idle_00007_.png",
+              "frames": {"open": null, "blink": "Gently close both of her eyes, as in the middle of a blink."},
+              "loop": ["open", "open", "open", "open", "open", "open", "blink"], "fps": 6},
+    "talk":  {"key": "derive/talk_00003_.png",
+              "frames": {"open": null, "closed": "Close her mouth into a small gentle smile."},
+              "loop": ["open", "closed"], "fps": 5},
+    "think": {"key": "derive/think_00003_.png",
+              "frames": {"open": null, "blink": "Gently close both of her eyes, as in the middle of a blink."},
+              "loop": ["open", "open", "open", "open", "open", "open", "blink"], "fps": 6},
+    "happy": {"key": "cutout/happy_00003_.png", "frames": {"open": null}, "loop": ["open"], "fps": 1},
+    "shy":   {"key": "derive/shy_00003_.png", "frames": {"open": null}, "loop": ["open"], "fps": 1},
+    "pout":  {"key": "derive/pout_00003_.png",
+              "fix": "Make her puff out both cheeks in a cute pout, lips pressed together, light pink blush on her cheeks, slightly annoyed eyebrows.",
+              "frames": {"open": null}, "loop": ["open"], "fps": 1},
+    "sad":   {"key": "derive/sad_00003_.png",
+              "fix": "Make her look aggrieved: worried eyebrows, glossy teary eyes with small tears at the corners, small wobbly frown.",
+              "frames": {"open": null}, "loop": ["open"], "fps": 1},
+    "sleep": {"key": "derive/sleep_00004_.png", "frames": {"open": null}, "loop": ["open"], "fps": 1,
+              "render_hint": "slow breathing bob + floating Zzz drawn by the renderer"},
+    "drag":  {"key": "derive/drag_00006_.png", "frames": {"open": null}, "loop": ["open"], "fps": 1,
+              "render_hint": "pendulum sway while dragged; anchor at top of head"}
+  }
+}

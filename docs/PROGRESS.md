@@ -14,7 +14,10 @@
       → 去背景后存为 `assets/reference/chibi_base.png`，之后所有状态都以它为 image_1 固定头身比与 1024² 画布
 - [x] `--cutout`：Q 版提示词偶尔出白底，用 Qwen-Image-2.1 去背景补成 RGBA，边缘干净（深色底下无白边）
 - [x] 正常头身的 9 张试跑图移到 `outputs/derive_normal/`（不再使用）
-- [ ] 全量派生（10 状态 × 4 seeds，`scripts/run_batch.ps1`，后台低功耗运行）→ 人工挑图
-- [ ] 数据集打标 → Illustrious LoRA 训练
+- [x] 用户授权自动推进：Claude 审图决策（见 docs/AUTOPILOT.md）
+- [x] Round 1：40 张派生审图，选定 8 个关键帧，blink 作废改用编辑，drag 重跑（docs/review/round1.md）
+- [x] `scripts/anim.py`：关键帧局部编辑出眨眼/闭嘴帧 + pout/sad 表情修正，只贴回头部差异区域
+- [x] `scripts/package.py`：**sprite v1** —— 9 状态 12 帧，512² 透明 PNG + sheet + manifest.json + preview.gif（docs/review/round2.md）
+- [ ] v2：walk 行走帧、更多眨眼（happy/sad）、LoRA（按需）
 - [ ] 确定桌宠渲染方式（sprite / Live2D）→ 素材规范
 - [ ] GitHub 推送（需在本机完成 GitHub 登录）

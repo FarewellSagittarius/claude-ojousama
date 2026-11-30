@@ -1,0 +1,166 @@
+{
+ "version": 1,
+ "canvas": [
+  512,
+  512
+ ],
+ "foot_anchor": [
+  256,
+  500
+ ],
+ "states": {
+  "idle": {
+   "frames": [
+    "idle/open.png",
+    "idle/blink.png"
+   ],
+   "sheet": "idle_sheet.png",
+   "loop": [
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "blink"
+   ],
+   "fps": 6,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "talk": {
+   "frames": [
+    "talk/open.png",
+    "talk/closed.png"
+   ],
+   "sheet": "talk_sheet.png",
+   "loop": [
+    "open",
+    "closed"
+   ],
+   "fps": 5,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "think": {
+   "frames": [
+    "think/open.png",
+    "think/blink.png"
+   ],
+   "sheet": "think_sheet.png",
+   "loop": [
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "blink"
+   ],
+   "fps": 6,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "happy": {
+   "frames": [
+    "happy/open.png"
+   ],
+   "sheet": "happy_sheet.png",
+   "loop": [
+    "open"
+   ],
+   "fps": 1,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "shy": {
+   "frames": [
+    "shy/open.png"
+   ],
+   "sheet": "shy_sheet.png",
+   "loop": [
+    "open"
+   ],
+   "fps": 1,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "pout": {
+   "frames": [
+    "pout/open.png"
+   ],
+   "sheet": "pout_sheet.png",
+   "loop": [
+    "open"
+   ],
+   "fps": 1,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "sad": {
+   "frames": [
+    "sad/open.png"
+   ],
+   "sheet": "sad_sheet.png",
+   "loop": [
+    "open"
+   ],
+   "fps": 1,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0
+  },
+  "sleep": {
+   "frames": [
+    "sleep/open.png"
+   ],
+   "sheet": "sleep_sheet.png",
+   "loop": [
+    "open"
+   ],
+   "fps": 1,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0,
+   "render_hint": "slow breathing bob + floating Zzz drawn by the renderer"
+  },
+  "drag": {
+   "frames": [
+    "drag/open.png"
+   ],
+   "sheet": "drag_sheet.png",
+   "loop": [
+    "open"
+   ],
+   "fps": 1,
+   "anchor": [
+    256,
+    24
+   ],
+   "scale_vs_idle": 1.0,
+   "render_hint": "pendulum sway while dragged; anchor at top of head"
+  }
+ }
+}
