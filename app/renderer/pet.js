@@ -135,6 +135,28 @@ function pickWalkDir() {
   return Math.random() < 0.5 ? -1 : 1;
 }
 
+
+// Window travel locked to the planted foot: clips.json carries, per video frame, how far the foot on the
+// ground slides (clip px). Integrating that over the video's own clock keeps her feet glued to the
+// taskbar -- no skating while her feet pause, no slow-motion while she steps quickly.
+const groundCum = {};
+function groundDist(key, f) {
+  const g = CM[key].ground_px;
+  if (!groundCum[key]) { const c = [0]; for (const x of g) c.push(c[c.length - 1] + x); groundCum[key] = c; }
+  const c = groundCum[key], n = g.length, i = Math.floor(f) % n;
+  return c[i] + (f - Math.floor(f)) * g[i];
+}
+function groundStep(a) {
+  const m = CM[a.key];
+  if (!m || !m.ground_px) return 46 / 60;                     // old clips: constant speed
+  const f = a.v.currentTime * m.fps;
+  const prev = a.gf ?? f;
+  a.gf = f;
+  let d = groundDist(a.key, f) - groundDist(a.key, prev);
+  if (f < prev) d += groundCum[a.key][m.ground_px.length];    // the loop wrapped
+  return Math.max(0, d) * S / m.scale_vs_sprite;
+}
+
 // ---------- per-frame logic ----------
 function step(now, dt) {
   const sq = P.squash; sq.vel += (-(sq.v - 1) * 220 - sq.vel * 16) * dt; sq.v += sq.vel * dt;
@@ -171,7 +193,7 @@ function step(now, dt) {
   }
 
   if (P.state === 'walk' && P.anim.kind === 'loop') {
-    P.walk.x += P.dir * 46 * dt;
+    P.walk.x += P.dir * groundStep(P.anim);
     if ((P.dir < 0 && P.walk.x < P.walk.minX) || (P.dir > 0 && P.walk.x > P.walk.maxX)) {
       P.walk.x = clamp(P.walk.x, P.walk.minX, P.walk.maxX);
       request('walk', { urgent: true, dir: -P.dir });          // turn around (turn transition clip)

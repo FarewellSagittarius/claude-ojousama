@@ -209,11 +209,51 @@ def encode(state: str, d: Path, meta: dict) -> Path:
                     "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
                     "-auto-alt-ref", "0", str(webm)], check=True)
     meta.update({"fps": FPS, "frames": len(raw), "size": SIDE})
+    if state.startswith("walk"):
+        meta["ground_px"] = ground_speed(state)
     mp = ASSET / "clips.json"
     allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     allm[state] = {**allm.get(state, {}), **meta}
     mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")
     return webm
+
+
+def ground_speed(state: str) -> list:
+    """Per-frame travel (clip px) that keeps the planted foot fixed on the ground.
+
+    In a walk-in-place clip the foot touching the ground slides backwards; the window has to move
+    forwards by exactly that much, frame by frame (a constant speed made her skate when her feet
+    paused and look slow when she stepped quickly). Measured by cross-correlating the column profile
+    of the lowest 10 px of the figure between consecutive frames. Large backward jumps are the
+    moment the other foot takes over the contact -> replaced by the neighbours' mean."""
+    fs = sorted((OUTC / state / "rgba_loop").glob("*.png"))
+    fr = [np.asarray(Image.open(f)) for f in fs]
+
+    def prof(f, band=10):
+        a = f[..., 3] > 128
+        bot = np.where(a.any(1))[0].max()
+        return a[bot - band + 1: bot + 1].sum(0).astype(np.float32)
+
+    def shift(pp, q, m=30):
+        best, arg = -1e18, 0
+        for dx in range(-m, m + 1):
+            c = float(np.dot(pp, np.roll(q, -dx)))
+            if c > best:
+                best, arg = c, dx
+        return arg
+
+    sign = 1 if state == "walk_left" else -1          # left walk: planted foot slides right (+x)
+    pr = [prof(f) for f in fr]
+    v = np.array([sign * shift(pr[i], pr[(i + 1) % len(pr)]) for i in range(len(pr))], dtype=np.float32)
+    bad = v < -3
+    good = np.where(~bad)[0]
+    for i in np.where(bad)[0]:
+        lo = good[good < i]; hi = good[good > i]
+        nb = ([v[lo[-1]]] if len(lo) else []) + ([v[hi[0]]] if len(hi) else [])
+        v[i] = float(np.mean(nb)) if nb else 0.0
+    v = np.clip(v, 0, None)
+    v = 0.25 * np.roll(v, 1) + 0.5 * v + 0.25 * np.roll(v, -1)      # circular smoothing
+    return [round(float(x), 2) for x in v]
 
 
 def postprocess(state: str, files: list[str], meta: dict) -> Path:
