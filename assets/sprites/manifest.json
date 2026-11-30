@@ -72,13 +72,20 @@
   },
   "happy": {
    "frames": [
-    "happy/open.png"
+    "happy/open.png",
+    "happy/blink.png"
    ],
    "sheet": "happy_sheet.png",
    "loop": [
-    "open"
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "blink"
    ],
-   "fps": 1,
+   "fps": 6,
    "anchor": [
     256,
     500
@@ -87,13 +94,20 @@
   },
   "shy": {
    "frames": [
-    "shy/open.png"
+    "shy/open.png",
+    "shy/blink.png"
    ],
    "sheet": "shy_sheet.png",
    "loop": [
-    "open"
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "blink"
    ],
-   "fps": 1,
+   "fps": 6,
    "anchor": [
     256,
     500
@@ -102,13 +116,20 @@
   },
   "pout": {
    "frames": [
-    "pout/open.png"
+    "pout/open.png",
+    "pout/blink.png"
    ],
    "sheet": "pout_sheet.png",
    "loop": [
-    "open"
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "blink"
    ],
-   "fps": 1,
+   "fps": 6,
    "anchor": [
     256,
     500
@@ -117,13 +138,20 @@
   },
   "sad": {
    "frames": [
-    "sad/open.png"
+    "sad/open.png",
+    "sad/blink.png"
    ],
    "sheet": "sad_sheet.png",
    "loop": [
-    "open"
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "open",
+    "blink"
    ],
-   "fps": 1,
+   "fps": 6,
    "anchor": [
     256,
     500
@@ -145,6 +173,27 @@
    ],
    "scale_vs_idle": 1.0,
    "render_hint": "slow breathing bob + floating Zzz drawn by the renderer"
+  },
+  "walk": {
+   "frames": [
+    "walk/open.png",
+    "walk/step_l.png",
+    "walk/step_r.png"
+   ],
+   "sheet": "walk_sheet.png",
+   "loop": [
+    "step_l",
+    "open",
+    "step_r",
+    "open"
+   ],
+   "fps": 6,
+   "anchor": [
+    256,
+    500
+   ],
+   "scale_vs_idle": 1.0,
+   "render_hint": "translate horizontally while looping; mirror is NOT allowed (hair ornament is on her left side)"
   },
   "drag": {
    "frames": [

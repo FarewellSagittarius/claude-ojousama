@@ -36,9 +36,34 @@ def on_white(im: Image.Image) -> Image.Image:
     return bg.convert("RGB")
 
 
+LEGS_FROM = 0.62      # walk edits: skirt hem + boots = figure below 62% of its height
+
+
 def head_box(src: Image.Image):
     x0, y0, x1, y1 = src.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
     return x0, y0, x1, int(y0 + (y1 - y0) * HEAD_FRAC)
+
+
+def legs_box(src: Image.Image):
+    x0, y0, x1, y1 = src.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
+    pad = int((x1 - x0) * 0.25)
+    return max(0, x0 - pad), int(y0 + (y1 - y0) * LEGS_FROM), min(src.width, x1 + pad), src.height
+
+
+def merge_region(src: Image.Image, edit_rgba: Image.Image, box, feather: int = 24):
+    """Take RGB *and* alpha from a cut-out edit inside `box` (soft top edge); src elsewhere."""
+    import numpy as np
+    m = Image.new("L", src.size, 0)
+    m.paste(255, (box[0], box[1] + feather, box[2], box[3]))
+    m = m.filter(ImageFilter.GaussianBlur(feather / 2))
+    m = np.asarray(m, dtype=np.float32)[..., None] / 255
+    s_ = np.asarray(src.convert("RGBA"), dtype=np.float32) / 255
+    e_ = np.asarray(edit_rgba.convert("RGBA").resize(src.size), dtype=np.float32) / 255
+    sa, ea = s_[..., 3:], e_[..., 3:]
+    oa = sa * (1 - m) + ea * m
+    rgb = (s_[..., :3] * sa * (1 - m) + e_[..., :3] * ea * m) / np.maximum(oa, 1e-4)
+    out = np.concatenate([rgb, oa], -1).clip(0, 1)
+    return Image.fromarray((out * 255).astype(np.uint8), "RGBA")
 
 
 def merge(src: Image.Image, edit: Image.Image):
@@ -107,7 +132,15 @@ def main():
             if instr is None:
                 key.save(dst)
                 continue
-            im, r = merge(key, edit(d / "_key.png", instr, f"{st}_{fname}"))
+            spec = instr if isinstance(instr, dict) else {"prompt": instr}
+            raw = edit(d / "_key.png", spec["prompt"], f"{st}_{fname}")
+            if spec.get("region") == "legs":
+                raw_path = OUT / "frames" / "_edit_raw" / f"{st}_{fname}.png"
+                derive.cutout([str(raw_path)])
+                cut = Image.open(OUT / "cutout" / raw_path.name)
+                im, r = merge_region(key, cut, legs_box(key)), {"region": "legs"}
+            else:
+                im, r = merge(key, raw)
             im.save(dst)
             report[f"{st}/{fname}"] = r
             print(f"{st}/{fname} {r}", flush=True)

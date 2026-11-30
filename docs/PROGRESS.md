@@ -18,6 +18,7 @@
 - [x] Round 1：40 张派生审图，选定 8 个关键帧，blink 作废改用编辑，drag 重跑（docs/review/round1.md）
 - [x] `scripts/anim.py`：关键帧局部编辑出眨眼/闭嘴帧 + pout/sad 表情修正，只贴回头部差异区域
 - [x] `scripts/package.py`：**sprite v1** —— 9 状态 12 帧，512² 透明 PNG + sheet + manifest.json + preview.gif（docs/review/round2.md）
-- [ ] v2：walk 行走帧、更多眨眼（happy/sad）、LoRA（按需）
+- [x] **sprite v2**：happy/sad/shy/pout 眨眼帧；walk 三帧（anim.py 新增下半身区域编辑）；10 状态 19 帧（docs/review/round3.md）
+- [ ] 可选：LoRA（需要大量新姿势/换装时）、更多状态（挥手、吃东西等）
 - [ ] 确定桌宠渲染方式（sprite / Live2D）→ 素材规范
 - [ ] GitHub 推送（需在本机完成 GitHub 登录）
