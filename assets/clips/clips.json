@@ -9,5 +9,82 @@
   "fps": 16,
   "frames": 80,
   "size": 640
+ },
+ "think": {
+  "scale_vs_sprite": 1.19658,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 78945395096886,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "talk": {
+  "scale_vs_sprite": 1.22137,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 199321755660295,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "happy": {
+  "scale_vs_sprite": 1.22942,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 146135042054639,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "shy": {
+  "scale_vs_sprite": 1.2056,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 84346186188884,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "pout": {
+  "scale_vs_sprite": 1.21739,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 187930867581586,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "sad": {
+  "scale_vs_sprite": 1.22673,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 218451967492741,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "sleep": {
+  "scale_vs_sprite": 1.34454,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 159421203233635,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
  }
 }

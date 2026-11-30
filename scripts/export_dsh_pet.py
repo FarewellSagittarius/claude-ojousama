@@ -37,7 +37,8 @@ ROWS = [
     ("idle", [("idle", "open")] * 5 + [("idle", "blink")]),
     ("running-right", [("walk", f) for f in ("step_l", "open", "step_r", "open") * 2]),
     ("running-left", [("walk", f) for f in ("step_l", "open", "step_r", "open") * 2]),
-    ("waving", [("wave", "open"), ("wave", "b"), ("wave", "open"), ("wave", "b")]),
+    # no dedicated wave yet: the raised-hand talk pose reads as a greeting
+    ("waving", [("talk", "open"), ("talk", "closed"), ("talk", "open"), ("talk", "closed")]),
     ("jumping", [("idle", "open", SQ), ("drag", "open", ("lift", 10)), ("drag", "open", ("lift", 22)),
                  ("drag", "open", ("lift", 10)), ("idle", "open", SQ)]),
     ("failed", [("sad", "open")] * 3 + [("sad", "blink")] + [("sad", "open")] * 3 + [("sad", "blink")]),

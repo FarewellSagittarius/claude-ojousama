@@ -16,6 +16,18 @@
 
 详细方案与取舍见 [docs/PLAN.md](docs/PLAN.md)，进度见 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
+## 桌宠程序（app/）
+
+Electron 透明置顶窗口，点击透明区域会穿透到下面的窗口。
+- 状态：待机 / 散步（沿任务栏走，到屏幕边缘掉头）/ 看书 / 说话 / 开心 / 害羞 / 鼓腮 / 委屈 / 睡觉（3 分钟没人理会自己睡着）
+- 交互：左键点她 → 开心或害羞；拖住头可以拎起来（钟摆摇晃），松手会掉到任务栏上压扁回弹，摔得重会鼓腮；睡着时点她会被吵醒鼓腮；右键或托盘菜单手动切换状态
+- 动画：有 `assets/clips/<state>.webm`（Wan 2.2 首尾同帧生成的无缝循环视频）的状态播放视频，其余用 sprite + 60fps 程序动画（呼吸、缓动眨眼、交叉淡入）
+
+启动：`powershell -ExecutionPolicy Bypass -File app\start.ps1`
+（Electron 装在仓库外 `D:\AI\electron-runtime`，避免 node_modules 被 OneDrive 同步；别处使用可在 app/ 里 `npm install` 后 `npm start`）
+
+另有 `dsh-pet/claude-chan/`（`scripts/export_dsh_pet.py` 生成）：[dsh-desktop-pet](https://github.com/sereinmono/dsh-desktop-pet) 的 Codex-pet 格式精灵表。
+
 ## 目录
 
 | 路径 | 内容 | 入库 |

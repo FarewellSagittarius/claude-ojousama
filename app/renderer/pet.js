@@ -121,7 +121,7 @@ function step(now, dt) {
     pet.moveTo(P.walk.x, P.walk.y);
   }
   if (P.state === 'talk' && now >= P.talk.next) { P.talk.open = !P.talk.open; P.talk.next = now + rand(0.09, 0.22); }
-  if (P.state === 'happy') P.hop = Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * (now - P.since < 2.7 ? 7 : 0);
+  if (P.state === 'happy' && !clip.happy) P.hop = Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * (now - P.since < 2.7 ? 7 : 0);
   else P.hop *= 0.85;
   if (P.state === 'sleep' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
 
