@@ -27,7 +27,7 @@ BASE_REFS = STATES["base_refs"]          # image_1 decides output size
 COMMON = STATES["common_prompt"]
 
 
-def build(prompt: str, refs: list[str], seed: int, prefix: str) -> dict:
+def build(prompt: str, refs: list[str], seed: int, prefix: str, ref_res=None) -> dict:
     s = STATES["sampler"]
     g = {
         "unet": {"class_type": "UNETLoader",
@@ -39,7 +39,7 @@ def build(prompt: str, refs: list[str], seed: int, prefix: str) -> dict:
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": s["vae"]}},
     }
     enc = {"clip": ["clip", 0], "vae": ["vae", 0], "prompt": prompt,
-           "negative_prompt": s.get("negative", ""), "resolution": s["ref_resolution"]}
+           "negative_prompt": s.get("negative", ""), "resolution": s["ref_resolution"] if ref_res is None else ref_res}
     for i, r in enumerate(refs, 1):
         g[f"ref{i}"] = {"class_type": "LoadImage", "inputs": {"image": f"claude/{r}.png"}}
         enc[f"images.image_{i}"] = [f"ref{i}", 0]
@@ -69,17 +69,39 @@ def run(graph: dict) -> list[str]:
                     for o in h[pid]["outputs"].values() for im in o.get("images", [])]
 
 
+CUT_PROMPT = "Remove the background, and output a PNG image"
+
+
+def cutout(paths: list[str]) -> None:
+    """Second pass: Qwen-Image-2.1 background removal -> RGBA, same size."""
+    out = REPO / "outputs" / "cutout"
+    out.mkdir(parents=True, exist_ok=True)
+    for src in map(Path, paths):
+        tmp = f"_cut_{src.stem}"
+        shutil.copy2(src, COMFY / "input" / "claude" / f"{tmp}.png")
+        t = time.time()
+        files = run(build(CUT_PROMPT, [tmp], random.randint(0, 2**48),
+                          f"claude-pet/cutout/{src.stem}", ref_res=0))
+        for f in files:
+            shutil.copy2(COMFY / "output" / f, out / f"{src.stem}.png")
+        print(f"cutout {src.name} {time.time()-t:.0f}s -> outputs/cutout/{src.stem}.png", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("states", nargs="*")
     ap.add_argument("-n", type=int, default=STATES["seeds_per_state"])
+    ap.add_argument("--cutout", nargs="+", metavar="PNG",
+                    help="remove background of these images instead of deriving")
     a = ap.parse_args()
+    if a.cutout:
+        return cutout(a.cutout)
     names = a.states or list(STATES["states"])
     out = REPO / "outputs" / "derive"
     out.mkdir(parents=True, exist_ok=True)
     for name in names:
         st = STATES["states"][name]
-        refs = BASE_REFS + st.get("extra_refs", [])
+        refs = st.get("base_refs", BASE_REFS) + st.get("extra_refs", [])
         prompt = f"{COMMON} {st['prompt']}"
         for _ in range(a.n):
             seed = random.randint(0, 2**48)
