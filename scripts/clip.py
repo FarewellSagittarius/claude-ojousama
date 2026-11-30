@@ -21,6 +21,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import derive  # noqa: E402
+from package import defringe  # noqa: E402
 
 REPO = derive.REPO
 FR = REPO / "outputs" / "frames"
@@ -39,7 +40,7 @@ PROMPTS = json.loads((REPO / "scripts" / "clip_prompts.json").read_text(encoding
 
 def keyframe_on_green(state: str) -> tuple[str, dict]:
     """Place the reviewed keyframe on a green square; remember the transform for the app."""
-    src = Image.open(FR / state / "open.png").convert("RGBA")
+    src = defringe(Image.open(FR / state / "open.png").convert("RGBA"))   # no light rim -> no halo
     bb = src.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
     s = FIG_H / (bb[3] - bb[1])                 # figure fills most of the frame -> more face detail
     im = src.resize((round(src.width * s), round(src.height * s)), Image.LANCZOS)
@@ -53,10 +54,15 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
     name = f"_clip_{state}"
     cv.convert("RGB").save(derive.COMFY / "input" / "claude" / f"{name}.png")
     # sprite (512 canvas, feet at y=500) -> clip pixel mapping, for the renderer
-    return name, {"scale_vs_sprite": round(s * 2, 5), "foot": [SIDE // 2, int(oy + foot)]}
+    k = s * 2
+    if state.startswith("walk"):
+        # walking keyframes come out a little taller than the standing set: show them at idle's height
+        ib = Image.open(FR / "idle" / "open.png").getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
+        k *= (bb[3] - bb[1]) / (ib[3] - ib[1])
+    return name, {"scale_vs_sprite": round(k, 5), "foot": [SIDE // 2, int(oy + foot)]}
 
 
-def graph(img: str, prompt: str, frames: int, seed: int, prefix: str) -> dict:
+def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False) -> dict:
     g = {
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
@@ -70,15 +76,19 @@ def graph(img: str, prompt: str, frames: int, seed: int, prefix: str) -> dict:
     for tag, unet, lora in (("hi", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"),
                             ("lo", "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors")):
         g[f"u{tag}"] = {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}}
-        g[f"l{tag}"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": [f"u{tag}", 0], "lora_name": lora, "strength_model": 1.0}}
-        g[f"m{tag}"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": [f"l{tag}", 0], "shift": 5.0}}
-    common = {"positive": ["flf", 0], "negative": ["flf", 1], "steps": 4, "cfg": 1.0,
+        if quality:
+            g[f"m{tag}"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": [f"u{tag}", 0], "shift": 8.0}}
+        else:
+            g[f"l{tag}"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": [f"u{tag}", 0], "lora_name": lora, "strength_model": 1.0}}
+            g[f"m{tag}"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": [f"l{tag}", 0], "shift": 5.0}}
+    steps, split, cfg = (20, 10, 3.5) if quality else (4, 2, 1.0)
+    common = {"positive": ["flf", 0], "negative": ["flf", 1], "steps": steps, "cfg": cfg,
               "sampler_name": "euler", "scheduler": "simple"}
     g["k1"] = {"class_type": "KSamplerAdvanced", "inputs": {**common, "model": ["mhi", 0], "latent_image": ["flf", 2],
-               "add_noise": "enable", "noise_seed": seed, "start_at_step": 0, "end_at_step": 2,
+               "add_noise": "enable", "noise_seed": seed, "start_at_step": 0, "end_at_step": split,
                "return_with_leftover_noise": "enable"}}
     g["k2"] = {"class_type": "KSamplerAdvanced", "inputs": {**common, "model": ["mlo", 0], "latent_image": ["k1", 0],
-               "add_noise": "disable", "noise_seed": 0, "start_at_step": 2, "end_at_step": 10000,
+               "add_noise": "disable", "noise_seed": 0, "start_at_step": split, "end_at_step": 10000,
                "return_with_leftover_noise": "disable"}}
     g["dec"] = {"class_type": "VAEDecode", "inputs": {"samples": ["k2", 0], "vae": ["vae", 0]}}
     g["save"] = {"class_type": "SaveImage", "inputs": {"images": ["dec", 0], "filename_prefix": prefix}}
@@ -96,27 +106,86 @@ def key_green(rgb: np.ndarray) -> np.ndarray:
     return out.clip(0, 255).astype(np.uint8)
 
 
-def stabilize(frames: list) -> list:
-    """Remove horizontal drift: keep the upper-body centre where it is in frame 0 (vertical bob stays)."""
-    def cx(f):
+def stabilize(frames: list, max_shift: int = 60) -> list:
+    """Remove horizontal drift of a walk-in-place clip.
+
+    bbox centres jitter with flying hair (measured: a 40/255 frame-step spike), so instead match the
+    column profile of the torso band to frame 0 by cross-correlation, smooth the shifts, and only
+    correct when the drift is real (> 6 px)."""
+    def profile(f):
         a = f[..., 3] > 128
         rows = np.where(a.any(1))[0]
-        top = a[rows.min(): rows.min() + int((rows.max() - rows.min()) * 0.4)]
-        cols = np.where(top.any(0))[0]
-        return (cols.min() + cols.max()) / 2
-    c0 = cx(frames[0])
-    out = []
+        h = rows.max() - rows.min()
+        band = a[rows.min() + int(h * 0.30): rows.min() + int(h * 0.60)]
+        return band.sum(0).astype(np.float32)
+    p0 = profile(frames[0])
+    p0 -= p0.mean()
+    shifts = []
     for f in frames:
-        dx = int(round(c0 - cx(f)))
-        out.append(np.roll(f, dx, axis=1) if dx else f)
+        pf = profile(f); pf -= pf.mean()
+        best, arg = -1e18, 0
+        for dx in range(-max_shift, max_shift + 1):
+            c = float(np.dot(p0, np.roll(pf, dx)))
+            if c > best:
+                best, arg = c, dx
+        shifts.append(arg)
+    k = 9
+    pad = np.pad(np.array(shifts, dtype=np.float32), k // 2, mode="wrap")
+    smooth = np.convolve(pad, np.ones(k) / k, mode="valid")
+    if np.abs(smooth).max() <= 6:
+        return frames
+    return [np.roll(f, int(round(dx)), axis=1) if round(dx) else f for f, dx in zip(frames, smooth)]
+
+
+SEAM = 8   # frames (0.5 s) over which the loop end eases back into frame 0
+
+
+def seam(frames: list, k: int = SEAM) -> list:
+    """The last generated frames snap to the conditioning image, so last->first jumped 3-5x the normal
+    frame step (measured). Ease the final k frames into frame 0 (premultiplied lerp) for an invisible wrap."""
+    n = len(frames)
+    f0 = frames[0].astype(np.float32)
+    p0 = np.concatenate([f0[..., :3] * f0[..., 3:] / 255, f0[..., 3:]], -1)
+    out = list(frames)
+    for j in range(k):
+        i = n - k + j
+        w = ease((j + 1) / (k + 1))
+        f = frames[i].astype(np.float32)
+        pf = np.concatenate([f[..., :3] * f[..., 3:] / 255, f[..., 3:]], -1)
+        m = pf * (1 - w) + p0 * w
+        a = np.maximum(m[..., 3:], 1e-3)
+        out[i] = np.concatenate([m[..., :3] * 255 / a, m[..., 3:]], -1).clip(0, 255).astype(np.uint8)
     return out
+
+
+def ease(x):
+    return x * x * (3 - 2 * x)
+
+
+def encode(state: str, d: Path, meta: dict) -> Path:
+    # edge pixels carry leftover key colour (pinkish/green fringes on the white boots after VP9 + keying):
+    # recolour them from the nearby solid interior, same as the sprite packager does
+    raw = [np.asarray(defringe(Image.open(f).convert("RGBA"), r=2)) for f in sorted((d / "rgba").glob("*.png"))]
+    loop = d / "rgba_loop"
+    loop.mkdir(exist_ok=True)   # overwrite in place: OneDrive may lock files we just wrote
+    for i, f in enumerate(seam(raw)):
+        Image.fromarray(f, "RGBA").save(loop / f"{i:03d}.png")
+    ASSET.mkdir(parents=True, exist_ok=True)
+    webm = ASSET / f"{state}.webm"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(loop / "%03d.png"),
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
+                    "-auto-alt-ref", "0", str(webm)], check=True)
+    meta.update({"fps": FPS, "frames": len(raw), "size": SIDE})
+    mp = ASSET / "clips.json"
+    allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+    allm[state] = {**allm.get(state, {}), **meta}
+    mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")
+    return webm
 
 
 def postprocess(state: str, files: list[str], meta: dict) -> Path:
     d = OUTC / state
-    if d.exists():
-        shutil.rmtree(d)
-    (d / "rgba").mkdir(parents=True)
+    (d / "rgba").mkdir(parents=True, exist_ok=True)   # overwrite in place (OneDrive locks)
     frames = [Image.open(derive.COMFY / "output" / f).convert("RGB") for f in sorted(files)]
     frames = frames[:-1]                              # last == first: drop it for a seamless loop
     keyed = [key_green(np.asarray(fr)) for fr in frames]
@@ -132,17 +201,7 @@ def postprocess(state: str, files: list[str], meta: dict) -> Path:
         bg = Image.new("RGBA", im.size, (36, 38, 46, 255)); bg.alpha_composite(im)
         sheet.paste(bg.convert("RGB").resize((200, 200)), (k * 200, 0))
     sheet.save(d / "sheet.png")
-    ASSET.mkdir(parents=True, exist_ok=True)
-    webm = ASSET / f"{state}.webm"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(d / "rgba" / "%03d.png"),
-                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
-                    "-auto-alt-ref", "0", str(webm)], check=True)
-    meta.update({"fps": FPS, "frames": len(frames), "size": SIDE})
-    mp = ASSET / "clips.json"
-    allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
-    allm[state] = meta
-    mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")
-    return webm
+    return encode(state, d, meta)
 
 
 def main():
@@ -150,12 +209,25 @@ def main():
     ap.add_argument("states", nargs="+")
     ap.add_argument("--frames", type=int, default=81)
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--quality", action="store_true", help="20-step full model (slow, cleaner fast motion)")
+    ap.add_argument("--reencode", action="store_true", help="rebuild the WebM from saved frames only")
+    ap.add_argument("--repost", action="store_true", help="with --reencode: redo keying/stabilising from ComfyUI output")
     a = ap.parse_args()
+    if a.reencode:
+        for st in a.states:
+            if a.repost:
+                files = sorted(str(f.relative_to(derive.COMFY / "output")) for f in
+                               (derive.COMFY / "output" / "claude-pet" / "clips" / st).glob("f_*.png"))[-a.frames:]
+                w = postprocess(st, files, {})
+            else:
+                w = encode(st, OUTC / st, {})
+            print(f"{st}: re-encoded {w.name} ({w.stat().st_size // 1024} KB)", flush=True)
+        return
     for st in a.states:
         img, meta = keyframe_on_green(st)
         seed = a.seed if a.seed is not None else random.randint(0, 2**48)
         t = time.time()
-        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-pet/clips/{st}/f"))
+        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-pet/clips/{st}/f", a.quality))
         meta["seed"] = seed
         webm = postprocess(st, files, meta)
         print(f"{st} seed={seed} {time.time()-t:.0f}s -> {webm.name} ({webm.stat().st_size//1024} KB)", flush=True)

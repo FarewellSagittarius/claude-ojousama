@@ -86,5 +86,27 @@
   "fps": 16,
   "frames": 80,
   "size": 640
+ },
+ "walk_left": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 159781109913031,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "walk_right": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 171237665690103,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
  }
 }
