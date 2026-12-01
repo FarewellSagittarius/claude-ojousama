@@ -46,7 +46,12 @@ function norm(m) {
   return { ...m, size: [sz, sz], foot0: m.foot || [sz / 2, sz - 30], end_dx: 0, track_x: null };
 }
 const loops = {}, trans = {};
-for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) { CM[k] = norm(CM[k]); loops[k] = video(`clips/${k}.webm`, true); }
+for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) {
+  CM[k] = norm(CM[k]);
+  if (k.startsWith('act_')) { trans[`idle__${k}`] = video(`clips/${k}.webm`, false); TM[`idle__${k}`] = CM[k]; }
+  else loops[k] = video(`clips/${k}.webm`, true);
+}
+const ACTS = Object.keys(CM).filter((k) => k.startsWith('act_'));
 for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }
 const has = (k) => !!img[k];
 
@@ -173,6 +178,23 @@ function pickWalkDir() {
   return Math.random() < 0.5 ? -1 : 1;
 }
 
+// ---------- one-shot resting actions (Agent-Musume-style small touches) ----------
+// played from the idle loop's wrap (same keyframe on both ends), then straight back to resting
+let lastAct = '';
+function pickAct() {
+  const h = new Date().getHours();
+  const ok = ACTS.filter((k) => k !== lastAct && (k !== 'act_doze' || (h >= 13 && h < 16) || h >= 22 || h < 2));
+  const k = ok.length ? ok[Math.floor(Math.random() * ok.length)] : '';
+  if (k) lastAct = k;
+  return k;
+}
+function playAct(k) {
+  const key = `idle__${k}`;
+  if (!k || !trans[key] || P.mode !== 'ground' || P.state !== 'idle' || P.anim.kind !== 'loop') return false;
+  P.pending = () => { handOver(true); P.plan = [key]; P.target = { st: 'idle' }; P.pending = null; playNextTrans(now_()); };
+  return true;
+}
+
 // ---------- strolls: walk away a little, then walk straight back home ----------
 // out: 1-2 gait cycles away from home; back: walk toward home and stop at the cycle boundary that ends
 // closest to it (the walk->idle transition's own travel included), so she always ends up where she was.
@@ -265,8 +287,9 @@ function step(now, dt) {
     else if (P.state !== 'idle') request('idle');               // every action comes back to resting
     else if (Math.abs(figureX() - P.homeX) > AWAY) startStroll(true);   // got moved away: walk home
     else {
-      const next = pick({ rest: 45, stroll: 16, think: 15, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
+      const next = pick({ rest: 32, act: ACTS.length ? 15 : 0, stroll: 14, think: 14, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
       if (next === 'rest') P.until = now + rand(30, 60);
+      else if (next === 'act') { if (!playAct(pickAct())) P.until = now + rand(20, 40); }
       else if (next === 'stroll') startStroll(false);
       else request(next);
     }
@@ -426,7 +449,14 @@ enterState('idle', now_(), 0.4);
 requestAnimationFrame(loop);
 
 // ---------- debug probe ----------
-if (pet.probe === 'stroll') {
+if (pet.probe === 'acts') {
+  // play every action once, back to back, logging coverage (flash check) like the normal probe
+  P.auto = false; let n = 0;
+  setInterval(() => { if (!P.pending && P.state === 'idle' && P.anim.kind === 'loop' && n < ACTS.length) { console.log('ACT ' + ACTS[n]); playAct(ACTS[n++]); } }, 1000);
+  const cov = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i];
+    console.log('COV ' + now_().toFixed(3) + ' ' + P.state + ':' + P.anim.kind + ' ' + (s / 255 | 0) + ' cx=' + P.cx + ' fx=' + figureX().toFixed(1)); requestAnimationFrame(cov); };
+  requestAnimationFrame(cov);
+} else if (pet.probe === 'stroll') {
   // stroll test: walk out and back three times, log where she stands vs home
   P.auto = false; let n = 0;
   P.anchorX = P.homeX = Math.round(SW() / 2);

@@ -1,4 +1,4 @@
-# claude-pet
+# claude-ojousama
 
 基于 [ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets) 的 **Claude 娘（橘发与菊花纹）** 设定集，
 在本地 GPU 上生成一套风格一致的桌宠素材（待机 / 眨眼 / 说话 / 睡觉 / 被拖拽 …）。
@@ -50,7 +50,7 @@ ComfyUI、kohya 和所有模型权重装在仓库外（默认 `D:\AI`，可用�
 ### Claude Code 状态联动
 
 像 dsh-pet 一样盯着 Claude Code：托盘菜单 →「连接 Claude Code」，会把几个钩子写进 `~/.claude/settings.json`
-（先备份为 `settings.json.before-claude-pet`，只增删自己的条目），之后新开的 Claude Code 会话生效。
+（先备份为 `settings.json.before-claude-ojousama`，只增删自己的条目），之后新开的 Claude Code 会话生效。
 也可以命令行：`node app/hooks-install.js install | uninstall | status`。
 
 | Claude 在做什么 | 她的反应 |

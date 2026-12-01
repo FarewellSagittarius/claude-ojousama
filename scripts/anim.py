@@ -119,7 +119,7 @@ def edit(src_path: Path, instruction: str, tag: str) -> Image.Image:
     # flatten on white: LoadImage drops alpha and would expose garbage RGB under transparent pixels
     on_white(Image.open(src_path)).save(derive.COMFY / "input" / "claude" / f"{name}.png")
     files = derive.run(derive.build(instruction + CFG["edit_suffix"], [name],
-                                    random.randint(0, 2**48), f"claude-pet/anim/{tag}", ref_res=0))
+                                    random.randint(0, 2**48), f"claude-ojousama/anim/{tag}", ref_res=0))
     raw = OUT / "frames" / "_edit_raw"
     raw.mkdir(parents=True, exist_ok=True)
     shutil.copy2(derive.COMFY / "output" / files[0], raw / f"{tag}.png")

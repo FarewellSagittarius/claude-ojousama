@@ -1,7 +1,7 @@
 # 进度
 
 ## 2026-11-30
-- [x] 建立项目文件夹（OneDrive `claude/claude-pet`）与 GitHub 仓库
+- [x] 建立项目文件夹（OneDrive `claude/claude-ojousama`（原名 claude-ojousama，2026-12-01 改名））与 GitHub 仓库
 - [x] 本机安装 Git 2.56.1
 - [x] 稀疏拉取上游 `11_Claude娘_Anthropic`（约 110MB，放在仓库外 `D:\AI\ai-chan-sheets`）
 - [x] `scripts/extract_refs.py`：从 4 张原像素分区切片切出 22 张独立参考图，边缘校验通过

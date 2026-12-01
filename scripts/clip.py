@@ -41,7 +41,9 @@ MOUTH_POS = " Her mouth stays softly closed and still the whole time; she is not
 MOUTH_NEG = "，说话，张嘴，嘴巴一张一合，嘴唇在动，口型变化，唱歌，打哈欠"
 MOUTH_FREE = {"talk", "happy"}           # states whose mouth may move
 # per-state extra negatives: the resting pose must stay calm with open eyes (blinks only)
-EXTRA_NEG = {"idle": "，长时间闭眼，眯眼，打瞌睡，低头，转头，歪头，身体摇晃，大幅度动作，手臂动作，表情变化"}
+EXTRA_NEG = {"act_stretch": "，手臂张开，举起双臂，甩动书本，书飞出去，大幅度动作",
+             "act_flower": "，长时间闭眼，透明的手，多余的手",
+             "idle": "，长时间闭眼，眯眼，打瞌睡，低头，转头，歪头，身体摇晃，大幅度动作，手臂动作，表情变化"}
 
 
 def mouth_closed(*states) -> bool:
@@ -51,7 +53,8 @@ PROMPTS = json.loads((REPO / "scripts" / "clip_prompts.json").read_text(encoding
 
 def keyframe_on_green(state: str) -> tuple[str, dict]:
     """Place the reviewed keyframe on a green square; remember the transform for the app."""
-    src = defringe(Image.open(FR / state / "open.png").convert("RGBA"))   # no light rim -> no halo
+    # one-shot idle actions ("act_*") start and end on the resting keyframe
+    src = defringe(Image.open(FR / ("idle" if state.startswith("act_") else state) / "open.png").convert("RGBA"))
     bb = src.getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
     s = FIG_H / (bb[3] - bb[1])                 # figure fills most of the frame -> more face detail
     im = src.resize((round(src.width * s), round(src.height * s)), Image.LANCZOS)
@@ -323,7 +326,7 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
     name = f"{a}__{b}"
     prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
               "to the last pose: " + TRANS[f"{a}:{b}"] + STATIC)
-    files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-pet/trans/{name}/f", quality, end="_trans_B",
+    files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-ojousama/trans/{name}/f", quality, end="_trans_B",
                              closed=mouth_closed(a, b)))
     return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed, "quality": quality,
                                          "mouth_closed": mouth_closed(a, b)})
@@ -389,7 +392,7 @@ def main():
             t = time.time()
             if a.repost:
                 fs = sorted(str(f.relative_to(derive.COMFY / "output")) for f in
-                            (derive.COMFY / "output" / "claude-pet" / "trans" / f"{x}__{y}").glob("f_*.png"))[-TFRAMES:]
+                            (derive.COMFY / "output" / "claude-ojousama" / "trans" / f"{x}__{y}").glob("f_*.png"))[-TFRAMES:]
                 w = post_transition(x, y, fs, {})
             else:
                 w = make_transition(x, y, seed, a.quality)
@@ -399,7 +402,7 @@ def main():
         for st in a.states:
             if a.repost:
                 files = sorted(str(f.relative_to(derive.COMFY / "output")) for f in
-                               (derive.COMFY / "output" / "claude-pet" / "clips" / st).glob("f_*.png"))[-a.frames:]
+                               (derive.COMFY / "output" / "claude-ojousama" / "clips" / st).glob("f_*.png"))[-a.frames:]
                 w = postprocess(st, files, {})
             else:
                 w = encode(st, OUTC / st, {})
@@ -409,7 +412,7 @@ def main():
         img, meta = keyframe_on_green(st)
         seed = a.seed if a.seed is not None else random.randint(0, 2**48)
         t = time.time()
-        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-pet/clips/{st}/f", a.quality,
+        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-ojousama/clips/{st}/f", a.quality,
                                  closed=mouth_closed(st), neg_extra=EXTRA_NEG.get(st, "")))
         meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st))
         webm = postprocess(st, files, meta)

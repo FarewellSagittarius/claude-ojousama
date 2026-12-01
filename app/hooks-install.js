@@ -20,7 +20,7 @@ function read() {
 }
 function write(s) {
   fs.mkdirSync(path.dirname(SETTINGS), { recursive: true });
-  const bak = SETTINGS + '.before-claude-pet';
+  const bak = SETTINGS + '.before-claude-ojousama';
   if (fs.existsSync(SETTINGS) && !fs.existsSync(bak)) fs.copyFileSync(SETTINGS, bak);
   const tmp = SETTINGS + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + '\n', 'utf8');
@@ -63,5 +63,5 @@ if (require.main === module) {
   const cmd = process.argv[2] || 'status';
   if (cmd === 'install') install();
   else if (cmd === 'uninstall') uninstall();
-  console.log(`${SETTINGS}: claude-pet hooks ${status() ? 'installed' : 'not installed'}`);
+  console.log(`${SETTINGS}: claude-ojousama hooks ${status() ? 'installed' : 'not installed'}`);
 }

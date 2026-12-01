@@ -9,7 +9,7 @@ refs copied to ComfyUI/input/claude/ (see docs/SETUP.md).
 Usage:
     python scripts/derive.py                 # all states, N seeds each
     python scripts/derive.py idle sleep -n 2 # selected states
-Outputs: ComfyUI/output/claude-pet/derive/<state>_*.png  (copied to outputs/derive/)
+Outputs: ComfyUI/output/claude-ojousama/derive/<state>_*.png  (copied to outputs/derive/)
 """
 import argparse
 import json
@@ -81,7 +81,7 @@ def cutout(paths: list[str]) -> None:
         shutil.copy2(src, COMFY / "input" / "claude" / f"{tmp}.png")
         t = time.time()
         files = run(build(CUT_PROMPT, [tmp], random.randint(0, 2**48),
-                          f"claude-pet/cutout/{src.stem}", ref_res=0))
+                          f"claude-ojousama/cutout/{src.stem}", ref_res=0))
         for f in files:
             shutil.copy2(COMFY / "output" / f, out / f"{src.stem}.png")
         print(f"cutout {src.name} {time.time()-t:.0f}s -> outputs/cutout/{src.stem}.png", flush=True)
@@ -106,7 +106,7 @@ def main():
         for _ in range(a.n):
             seed = random.randint(0, 2**48)
             t = time.time()
-            files = run(build(prompt, refs, seed, f"claude-pet/derive/{name}"))
+            files = run(build(prompt, refs, seed, f"claude-ojousama/derive/{name}"))
             for f in files:
                 shutil.copy2(COMFY / "output" / f, out / Path(f).name)
             print(f"{name} seed={seed} {time.time()-t:.0f}s -> {', '.join(files)}", flush=True)

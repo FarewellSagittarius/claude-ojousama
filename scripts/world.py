@@ -199,7 +199,7 @@ def gen(kind, a, b, dist, quality, seed, length=None):
         name, frames = f"{a}__{b}", C.TFRAMES
         prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
                   "to the last pose, really stepping across the ground: " + C.TRANS[f"{a}:{b}"] + C.STATIC)
-    g = wide_graph("_w_A", "_w_B", prompt, frames, seed, f"claude-pet/world/{name}/f", quality, closed=C.mouth_closed(a, b))
+    g = wide_graph("_w_A", "_w_B", prompt, frames, seed, f"claude-ojousama/world/{name}/f", quality, closed=C.mouth_closed(a, b))
     if kind == "loop" and not length:
         del g["flf"]["inputs"]["end_image"]         # free run: the loop point is found afterwards
     files = derive.run(g)
@@ -230,7 +230,7 @@ def main():
         for n in names:
             m = allm[n]
             fs = sorted(str(f.relative_to(derive.COMFY / "output")) for f in
-                        (derive.COMFY / "output" / "claude-pet" / "world" / n).glob("f_*.png"))
+                        (derive.COMFY / "output" / "claude-ojousama" / "world" / n).glob("f_*.png"))
             fs = fs if kind == "loop" else fs[-C.TFRAMES:]
             fs = fs[-m["frames"] - 1:] if kind == "loop" else fs
             w, tr = post(kind, n, fs, {}, m["foot0"][0], m["end_dx"], "pinned" if kind == "loop" else False)
