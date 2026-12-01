@@ -40,6 +40,8 @@ STATIC = " The camera is completely static, the framing never changes, the backg
 MOUTH_POS = " Her mouth stays softly closed and still the whole time; she is not talking."
 MOUTH_NEG = "，说话，张嘴，嘴巴一张一合，嘴唇在动，口型变化，唱歌，打哈欠"
 MOUTH_FREE = {"talk", "happy"}           # states whose mouth may move
+# per-state extra negatives: the resting pose must stay calm with open eyes (blinks only)
+EXTRA_NEG = {"idle": "，长时间闭眼，眯眼，打瞌睡，低头，转头，歪头，身体摇晃，大幅度动作，手臂动作，表情变化"}
 
 
 def mouth_closed(*states) -> bool:
@@ -72,14 +74,14 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
 
 
 def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False, end: str = None,
-          closed: bool = False) -> dict:
+          closed: bool = False, neg_extra: str = "") -> dict:
     if closed:
         prompt = prompt.replace(STATIC, "") + MOUTH_POS + (STATIC if STATIC in prompt else "")
     g = {
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
         "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": prompt}},
-        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG + (MOUTH_NEG if closed else "")}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG + (MOUTH_NEG if closed else "") + neg_extra}},
         "img": {"class_type": "LoadImage", "inputs": {"image": f"claude/{img}.png"}},
         "img2": {"class_type": "LoadImage", "inputs": {"image": f"claude/{end or img}.png"}},
         "flf": {"class_type": "WanFirstLastFrameToVideo", "inputs": {
@@ -408,7 +410,7 @@ def main():
         seed = a.seed if a.seed is not None else random.randint(0, 2**48)
         t = time.time()
         files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-pet/clips/{st}/f", a.quality,
-                                 closed=mouth_closed(st)))
+                                 closed=mouth_closed(st), neg_extra=EXTRA_NEG.get(st, "")))
         meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st))
         webm = postprocess(st, files, meta)
         print(f"{st} seed={seed} {time.time()-t:.0f}s -> {webm.name} ({webm.stat().st_size//1024} KB)", flush=True)

@@ -234,6 +234,8 @@ def main():
             print(n, "reposted", w.name, "track end", tr[-1], flush=True)
         return
     if a.kind == "loop":
+        D0 = None          # travel per cycle of the first walk: every later walk is pinned to the same
+                           # value, so a stroll out and back (one cycle each way) ends exactly at home
         for it in a.items:
             seed = a.seed if a.seed is not None else random.randint(0, 2**48)
             t = time.time()
@@ -241,8 +243,15 @@ def main():
             gen("loop", it, it, 0, False, seed)
             mm = json.loads((C.ASSET / "clips.json").read_text(encoding="utf-8"))[it]
             j, dx = mm["frames"], mm["end_dx"]
-            L = max(33, int(round(j / 4)) * 4 + 1)        # Wan length 4n+1, about one natural cycle
-            D = abs(round(dx * (L - 1) / j))
+            if D0 is None:
+                L = max(33, int(round(j / 4)) * 4 + 1)    # Wan length 4n+1, about one natural cycle
+                D = D0 = abs(round(dx * (L - 1) / j))
+            else:
+                # the 4n+1 length whose natural travel is closest to D0; pin to D0 (residual slide = err)
+                L = min(range(33, 121, 4), key=lambda n: abs(abs(dx) * (n - 1) / j - D0))
+                D = D0
+                print(f"{it}: natural travel at L={L} is {abs(dx) * (L - 1) / j:.0f} px, pinned to {D0} "
+                      f"({abs(abs(dx) * (L - 1) / j - D0) / D0 * 100:.1f}% foot slide)", flush=True)
             print(f"{it}: natural cycle {j} frames / {dx} px -> pinned loop L={L}, D={D}", flush=True)
             # pass 2: pinned first/last frame (end = start moved by D), full model unless --fast
             w, tr = gen("loop", it, it, D, not a.fast, seed, length=L)

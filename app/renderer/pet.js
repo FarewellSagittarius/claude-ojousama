@@ -81,7 +81,10 @@ const P = {
 const vkey = (st, dir = P.dir) => (st === 'walk' ? (dir < 0 ? 'walk_left' : 'walk_right') : st);
 const kOf = (m) => S / m.scale_vs_sprite;
 
-function home() { P.anchorX = SW() - 200; }
+// she mostly stays at home: bottom-right by default, or wherever you last put her down
+function home() { P.anchorX = SW() - 200; P.homeX = P.anchorX; }
+const SLEEP_AFTER = 300;          // s without any touch / Claude activity
+const AWAY = 120;                 // px from home that counts as 'away'
 home();
 
 function snapshot(now, dur = 0.22) {
@@ -112,7 +115,8 @@ function figureX() {
 
 function enterState(st, now = now_(), fadeDur = 0.06) {
   P.state = st; P.since = now; P.plan = []; P.target = null; P.pending = null;
-  P.until = now + (st === 'walk' ? rand(8, 16) : st === 'sleep' ? 1e9 : rand(7, 15));
+  P.until = now + (st === 'idle' ? rand(40, 90) : st === 'sleep' ? 1e9 : st === 'walk' ? rand(8, 16)
+    : st === 'think' ? rand(10, 18) : rand(5, 8));
   snapshot(now, fadeDur);
   const v = loops[vkey(st)];
   if (v) { P.anim = { kind: 'loop', key: vkey(st), v, m: CM[vkey(st)] }; startVideo(v); P.lastT = 0; }
@@ -169,6 +173,29 @@ function pickWalkDir() {
   return Math.random() < 0.5 ? -1 : 1;
 }
 
+// ---------- strolls: walk away a little, then walk straight back home ----------
+// out: 1-2 gait cycles away from home; back: walk toward home and stop at the cycle boundary that ends
+// closest to it (the walk->idle transition's own travel included), so she always ends up where she was.
+function startStroll(returning) {
+  const x = figureX();
+  let dir;
+  if (returning) dir = P.homeX > x ? 1 : -1;
+  else dir = x < 420 ? 1 : x > SW() - 420 ? -1 : (Math.random() < 0.5 ? -1 : 1);
+  P.stroll = { phase: returning ? 'back' : 'out', dir, cycles: Math.random() < 0.35 ? 2 : 1 };
+  request('walk', { dir });
+}
+function strollStep(a) {
+  const s = P.stroll, k = kOf(a.m), step = a.m.end_dx * k;
+  if (s.phase === 'out' && P.dir === s.dir && a.v.wraps >= s.cycles - 1) {
+    s.phase = 'back'; request('walk', { dir: -s.dir });            // turn at the end of this cycle
+  } else if (s.phase === 'back' && P.dir === Math.sign(P.homeX - P.anchorX || -s.dir)) {
+    const tr = TM[`${vkey('walk')}__idle`], tk = tr ? tr.end_dx * kOf(tr) : 0;
+    const endHere = P.anchorX + (a.v.wraps + 1) * step + tk;       // stop after this cycle
+    const endNext = endHere + step;                                // ... or one more
+    if (Math.abs(endHere - P.homeX) <= Math.abs(endNext - P.homeX)) { s.phase = 'home'; request('idle'); }
+  }
+}
+
 // ---------- per-frame logic ----------
 function step(now, dt) {
   const sq = P.squash; sq.vel += (-(sq.v - 1) * 220 - sq.vel * 16) * dt; sq.v += sq.vel * dt;
@@ -179,7 +206,7 @@ function step(now, dt) {
     P.fall.vy += 2600 * dt; P.cy += P.fall.vy * dt;
     const landTop = groundY() - FOOT.y;
     if (P.cy >= landTop) {
-      P.cy = landTop; P.mode = 'ground'; P.anchorX = P.cx + FOOT.x;
+      P.cy = landTop; P.mode = 'ground'; P.anchorX = P.cx + FOOT.x; P.homeX = P.anchorX; P.stroll = null;
       sq.v = clamp(1 - P.fall.vy / 6000, 0.78, 0.95); sq.vel = 0;
       enterState(P.fall.vy > 1400 ? 'pout' : 'idle', now, 0.2);
     }
@@ -199,7 +226,8 @@ function step(now, dt) {
   if (!P.pending) P.pendingW = undefined;
 
   // walking: turn around before the next cycle would carry her off screen (decided at the cycle wrap)
-  if (P.state === 'walk' && a.kind === 'loop' && a.m.world && !P.pending) {
+  if (P.state === 'walk' && a.kind === 'loop' && a.m.world && !P.pending && P.stroll) strollStep(a);
+  else if (P.state === 'walk' && a.kind === 'loop' && a.m.world && !P.pending) {
     const next = P.anchorX + (a.v.wraps + 2) * a.m.end_dx * kOf(a.m);
     if (next < 120 || next > SW() - 120) request('walk', { dir: -P.dir });
   }
@@ -211,17 +239,24 @@ function step(now, dt) {
   P.hop = P.state === 'happy' && a.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
   if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
 
+  // a stroll interrupted by something else (Claude, a click...) is dropped; she walks home later if needed
+  if (P.stroll && P.state !== 'walk' && P.stroll.phase !== 'home' && !P.pending && a.kind !== 'trans') P.stroll = null;
   // Claude Code sessions (claude.js) take priority over free behaviour while they are working / need you
   const cw = typeof claudeState === 'function' ? claudeState() : null;
   if (cw) {
     if (now > P.until && !P.pending && a.kind !== 'trans') { if (P.state !== cw) request(cw); else P.until = now + rand(5, 10); }
-  } else if (P.auto && now > P.until && !P.pending && a.kind !== 'trans') {
-    if (now - P.lastTouch > 180) request('sleep');
+  } else if (P.auto && now > P.until && !P.pending && a.kind !== 'trans' && !P.stroll) {
+    if (now - P.lastTouch > SLEEP_AFTER) request('sleep');
+    else if (P.state !== 'idle') request('idle');               // every action comes back to resting
+    else if (Math.abs(figureX() - P.homeX) > AWAY) startStroll(true);   // got moved away: walk home
     else {
-      const next = pick({ idle: 30, walk: 24, think: 14, talk: 6, happy: 6, shy: 6, pout: 4, sad: 3 });
-      if (next === P.state && next !== 'walk') P.until = now + rand(5, 10); else request(next);
+      const next = pick({ rest: 45, stroll: 16, think: 15, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
+      if (next === 'rest') P.until = now + rand(30, 60);
+      else if (next === 'stroll') startStroll(false);
+      else request(next);
     }
   }
+  if (P.stroll && P.stroll.phase === 'home' && P.state === 'idle' && a.kind === 'loop') { P.stroll = null; P.until = now + rand(40, 90); }
 }
 
 // ---------- placement + drawing ----------
@@ -361,13 +396,14 @@ window.addEventListener('mouseup', (e) => {
   const now = now_();
   P.lastTouch = now;
   if (!down.dragging && typeof claudeSeenAll === 'function') claudeSeenAll();
+  P.stroll = null;
   if (down.dragging) { P.mode = 'fall'; P.fall.vy = 0; }
   else if (P.state === 'sleep') request('pout', { urgent: true });
   else request(Math.random() < 0.7 ? 'happy' : 'shy', { urgent: true });
   down = null;
 });
 window.addEventListener('contextmenu', (e) => { e.preventDefault(); pet.menu(); });
-pet.on('set-state', (st) => { P.lastTouch = now_(); if (P.mode === 'ground') request(st, { urgent: true }); });
+pet.on('set-state', (st) => { P.lastTouch = now_(); P.stroll = null; if (P.mode === 'ground') request(st, { urgent: true }); });
 pet.on('auto', (on) => { P.auto = on; });
 pet.on('home', () => { if (P.mode === 'ground') { home(); enterState('idle', now_(), 0.3); } });
 
@@ -375,7 +411,12 @@ enterState('idle', now_(), 0.4);
 requestAnimationFrame(loop);
 
 // ---------- debug probe ----------
-if (pet.probe) {
+if (pet.probe === 'stroll') {
+  // stroll test: walk out and back three times, log where she stands vs home
+  P.auto = false; let n = 0;
+  setInterval(() => console.log('POS ' + now_().toFixed(2) + ' ' + P.state + ':' + P.anim.kind + ' fx=' + figureX().toFixed(1) + ' home=' + P.homeX + ' phase=' + (P.stroll ? P.stroll.phase : '-')), 250);
+  setInterval(() => { if (!P.stroll && P.state === 'idle' && P.anim.kind === 'loop' && n < 3) { n++; console.log('STROLL ' + n); startStroll(false); } }, 1000);
+} else if (pet.probe) {
   const seq = pet.probe.split(','); let k = 0;
   P.auto = false;
   setInterval(() => { const st = seq[k++ % seq.length]; console.log('SWITCH ' + st); request(st, { urgent: !st.endsWith('~') }); }, 3000);
