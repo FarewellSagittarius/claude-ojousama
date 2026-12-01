@@ -14,12 +14,12 @@ const PRI = { ask: 4, wait: 3, done: 2, work: 1, idle: 0 };
 const LABEL = { work: '工作中', ask: '需要你确认', done: '完成啦', wait: '在等你回复' };
 // Her mouth only moves when she is really saying something, so talking always comes with a line.
 const CH = { since: -1, text: '' };
-const LINES = ['本小姐今天心情不错。', '这本书写得还算不错。', '安静的时候，看书最舒服了。', '我喜欢把事情一件一件做完的感觉。',
-  '红茶还是热的时候最好喝。', '偶尔发发呆，我觉得也不错。', '你在忙什么？我有点好奇。', '盯着屏幕太久，我的眼睛也会累。', '我在这儿看会儿书。'];
+const LINES = ['今天也拿出像样的表现吧。', '这本书写得还算不错。', '有什么事，可以和我商量。', '一直盯着屏幕，眼睛会累的。',
+  '喝口水吧，我也正好想歇一会儿。', '本小姐今天心情不错。', '你在忙什么？说来听听。', '坐太久了，起来活动一下。', '我在这儿看书，你忙你的。'];
 function chatterLine() {
   const h = new Date().getHours() + new Date().getMinutes() / 60;
-  const timed = h >= 6 && h < 10 ? '早安。早上的空气我很喜欢。' : h >= 11.5 && h < 13.5 ? '到饭点了，我有点饿了。'
-    : h >= 22 ? '很晚了，我有点困了。' : h < 5 ? '这个时间还醒着，真少见。' : null;
+  const timed = h >= 6 && h < 10 ? '早安。今天也别松懈。' : h >= 11.5 && h < 13.5 ? '到饭点了，先去吃饭。'
+    : h >= 22 ? '很晚了，早点睡。' : h < 5 ? '这个时间还醒着？身体可不是这么用的。' : null;
   if (timed && Math.random() < 0.5) return timed;
   let l; do { l = LINES[Math.floor(Math.random() * LINES.length)]; } while (l === CH.text && LINES.length > 1);
   return l;
@@ -76,7 +76,7 @@ pet.on('claude', (e) => {
         request('idle', { urgent: true });
         const d = new Date(), h = d.getHours(), night = h >= 23 || h < 4;
         const key = new Date(d.getTime() - 4 * 3600e3).toDateString();   // a 'night' runs until 4 am
-        if (night && CL.nightSaid !== key) { CL.nightSaid = key; P.sayNext = '已经这么晚了。我今天就到这里，剩下的明天再说。'; }
+        if (night && CL.nightSaid !== key) { CL.nightSaid = key; P.sayNext = '已经这么晚了。剩下的明天再做，我也要休息了。'; }
       }
       break;
     }
