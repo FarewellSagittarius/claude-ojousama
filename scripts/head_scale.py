@@ -45,7 +45,7 @@ def main():
     S0 = CM["idle"]["scale_vs_sprite"]
     for key, m in TM.items():
         a, b = m["from"], m["to"]
-        if a not in DISP and b not in DISP:
+        if m.get("disp_baked") or (a not in DISP and b not in DISP):
             m.pop("disp", None)
             continue
         hs = np.array([head(f) for f in frames(ASSET / "trans" / f"{key}.webm")])

@@ -38,6 +38,8 @@ def _masks(paths, tag):
     for pid in ids:
         while True:
             h = json.loads(urllib.request.urlopen(f"{API}/history/{pid}").read())
+            if pid in h and h[pid].get("status", {}).get("status_str") == "error":
+                raise RuntimeError("BiRefNet failed: " + json.dumps(h[pid]["status"].get("messages"))[-600:])
             if pid in h and h[pid].get("outputs"):
                 im = h[pid]["outputs"]["s"]["images"][0]
                 out.append(COMFY / "output" / im["subfolder"] / im["filename"]); break

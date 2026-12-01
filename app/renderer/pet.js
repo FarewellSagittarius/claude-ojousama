@@ -92,6 +92,7 @@ const kOf = (m) => S / m.scale_vs_sprite;
 const DISP = { talk: 0.93, happy: 0.923, shy: 0.96, pout: 0.967, sad: 0.874, sleep: 0.886 };
 function dispOf(a) {
   const m = a.m;
+  if (m.disp_baked) return 1;                           // generated at the unified size (clip.py KF_SCALE)
   if (!m.from || !m.to) return DISP[m.state] || 1;      // loops; act_* clips have no state -> idle size
   if (m.disp && a.v.duration) {                         // per-frame table from scripts/head_scale.py
     const n = m.disp.length, x = Math.min(n - 1, (a.v.currentTime / a.v.duration) * (n - 1));

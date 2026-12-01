@@ -38,6 +38,12 @@ GREEN = (0, 255, 0)
 BG = (128, 128, 128)
 GEN = 960
 GS = GEN / 640
+# Head-size unification, baked into generation: the state keyframes were drawn with bigger heads than
+# idle (talk/happy ~+10 %, sad +19 %, the sitting sleep pose stretched to standing height). Each state is
+# placed this much smaller in its clips (about the feet), so a transition goes between equal-sized heads
+# and Wan has no size change to invent. Clips made this way carry "disp_baked" and the app does not
+# rescale them again (DISP in pet.js is only for the older clips).
+KF_SCALE = {"talk": 0.93, "happy": 0.923, "shy": 0.96, "pout": 0.967, "sad": 0.874, "sleep": 0.886}
 FPS = 16
 NEG = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，"
        "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，"
@@ -82,7 +88,8 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
     foot = rows.max()
     ox = (SIDE - im.width) // 2
     oy = SIDE - 30 - foot                       # feet 30 px above the bottom edge
-    big = src.resize((round(src.width * s * GS), round(src.height * s * GS)), Image.LANCZOS)
+    ks = KF_SCALE.get(state, 1.0)
+    big = src.resize((round(src.width * s * GS * ks), round(src.height * s * GS * ks)), Image.LANCZOS)
     cv = Image.new("RGBA", (GEN, GEN), BG + (255,))
     cv.alpha_composite(big, (round((GEN - big.width) / 2), round((SIDE - 30) * GS) - _bbox(big)[3]))
     name = f"_clip_{state}"
@@ -93,7 +100,7 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
         # walking keyframes come out a little taller than the standing set: show them at idle's height
         ib = Image.open(FR / "idle" / "open.png").getchannel("A").point(lambda v: 255 if v > 128 else 0).getbbox()
         k *= (bb[3] - bb[1]) / (ib[3] - ib[1])
-    return name, {"scale_vs_sprite": round(k, 5), "foot": [SIDE // 2, int(oy + foot)]}
+    return name, {"scale_vs_sprite": round(k, 5), "foot": [SIDE // 2, int(oy + foot)], "disp_baked": True}
 
 
 def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False, end: str = None,
@@ -252,7 +259,7 @@ def encode(state: str, d: Path, meta: dict) -> Path:
     ASSET.mkdir(parents=True, exist_ok=True)
     webm = ASSET / f"{state}.webm"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(loop / "%03d.png"),
-                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "24", "-row-mt", "1",
                     "-auto-alt-ref", "0", str(webm)], check=True)
     meta.update({"fps": FPS, "frames": len(raw), "size": SIDE})
     if state.startswith("walk"):
@@ -336,7 +343,7 @@ def place_common(state: str, s0: float) -> Image.Image:
     """Keyframe on green with a scale shared by both ends of a transition.
     Same conventions as the loops: image centre at x=320, figure feet at y=610."""
     src = defringe(Image.open(FR / state / "open.png").convert("RGBA"))
-    k = s0
+    k = s0 * KF_SCALE.get(state, 1.0)
     if state.startswith("walk"):      # walk loops are shown at idle height
         k *= (_bbox(Image.open(FR / "idle" / "open.png"))[3] - _bbox(Image.open(FR / "idle" / "open.png"))[1]) / \
              (_bbox(src)[3] - _bbox(src)[1])
@@ -357,7 +364,7 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
     files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-ojousama/trans/{name}/f", quality, end="_trans_B",
                              closed=mouth_closed(a, b), neg_extra=EYE_NEG))
     return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed, "quality": quality,
-                                         "mouth_closed": mouth_closed(a, b)})
+                                         "mouth_closed": mouth_closed(a, b), "disp_baked": True})
 
 
 def post_transition(a: str, b: str, files: list, meta: dict) -> Path:
@@ -372,10 +379,11 @@ def post_transition(a: str, b: str, files: list, meta: dict) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     webm = out / f"{name}.webm"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(d / "rgba" / "%03d.png"),
-                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "24", "-row-mt", "1",
                     "-auto-alt-ref", "0", str(webm)], check=True)
     mp = out / "trans.json"
     allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+    allm.get(name, {}).pop("disp", None)              # per-frame size fix of an older take
     allm[name] = {**allm.get(name, {}), "from": a, "to": b, "foot": [SIDE // 2, SIDE - 30],
                   "size": SIDE, "fps": FPS, "frames": len(frames), **meta}
     mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")

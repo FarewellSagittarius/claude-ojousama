@@ -33,7 +33,9 @@ import clip as C  # noqa: E402
 import derive  # noqa: E402
 from package import defringe  # noqa: E402
 
-WW, WH = 832, 480                 # Wan 480p landscape
+WW, WH = 832, 480                 # clip size (app coordinates)
+GX = 1.5                          # generated at 1248x720 on grey, cut out with BiRefNet, then downscaled
+GW, GH = round(WW * GX), round(WH * GX)
 FIG = 400                         # idle figure height in the clip
 FOOT_Y = WH - 26
 FPS = C.FPS
@@ -62,10 +64,10 @@ def scale_for(state: str) -> float:
 def place(state: str, cx: float) -> Image.Image:
     """Keyframe on green, image centre at x=cx, feet on FOOT_Y."""
     src = defringe(Image.open(C.FR / state / "open.png").convert("RGBA"))
-    s = scale_for(state)
+    s = scale_for(state) * GX * C.KF_SCALE.get(state, 1.0)
     im = src.resize((round(src.width * s), round(src.height * s)), Image.LANCZOS)
-    cv = Image.new("RGBA", (WW, WH), C.GREEN + (255,))
-    cv.alpha_composite(im, (round(cx - im.width / 2), FOOT_Y - _bbox(im)[3]))
+    cv = Image.new("RGBA", (GW, GH), C.BG + (255,))
+    cv.alpha_composite(im, (round(cx * GX - im.width / 2), round(FOOT_Y * GX) - _bbox(im)[3]))
     return cv.convert("RGB")
 
 
@@ -75,7 +77,7 @@ WALK_NEG = "，滑步，脚在地上滑动，倒着走，原地踏步，脚穿�
 
 def wide_graph(a_img, b_img, prompt, frames, seed, prefix, quality, closed=False):
     g = C.graph(a_img, prompt, frames, seed, prefix, quality, end=b_img, closed=closed, neg_extra=C.EYE_NEG + WALK_NEG)
-    g["flf"]["inputs"]["width"], g["flf"]["inputs"]["height"] = WW, WH
+    g["flf"]["inputs"]["width"], g["flf"]["inputs"]["height"] = GW, GH
     return g
 
 
@@ -147,8 +149,8 @@ def post(kind, name, files, meta, x0, end_dx, is_loop):
     if d.exists():
         shutil.rmtree(d)
     (d / "rgba_loop").mkdir(parents=True)
-    raw = [C.key_green(np.asarray(Image.open(derive.COMFY / "output" / f).convert("RGB"))) for f in sorted(files)]
-    raw = [C.fix_boots(np.asarray(defringe(Image.fromarray(f, "RGBA"), r=2))) for f in raw]
+    mat = C.matte_frames([derive.COMFY / "output" / f for f in sorted(files)], bg=C.BG, tag=f"w_{name}_{int(time.time())}")
+    raw = [np.asarray(Image.fromarray(f, "RGBA").resize((WW, WH), Image.LANCZOS)) for f in mat]
     track = torso_track(raw)
     if is_loop == "free":
         j, err = find_loop(raw, track)
@@ -162,18 +164,19 @@ def post(kind, name, files, meta, x0, end_dx, is_loop):
         raw = raw[:-1]
         track = track[:-1]
     for i, f in enumerate(raw):
-        Image.fromarray(f, "RGBA").save(d / "rgba_loop" / f"{i:03d}.png")
+        Image.fromarray(C.bleed(f), "RGBA").save(d / "rgba_loop" / f"{i:03d}.png")
     if kind == "trans":
         out = C.ASSET / "trans"; mp = out / "trans.json"; webm = out / f"{name}.webm"
     else:
         out = C.ASSET; mp = out / "clips.json"; webm = out / f"{name}.webm"
     out.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(d / "rgba_loop" / "%03d.png"),
-                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "28", "-row-mt", "1",
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "24", "-row-mt", "1",
                     "-auto-alt-ref", "0", str(webm)], check=True)
     allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     allm[name] = {**allm.get(name, {}), **meta, "world": True, "size": [WW, WH], "foot0": [x0, FOOT_Y],
-                  "end_dx": end_dx, "track_x": track, "fps": FPS, "frames": len(raw)}
+                  "end_dx": end_dx, "track_x": track, "fps": FPS, "frames": len(raw), "disp_baked": True}
+    allm[name].pop("disp", None)
     allm[name].pop("ground_px", None); allm[name].pop("foot", None)
     mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")
     return webm, track
