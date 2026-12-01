@@ -36,5 +36,6 @@
 - [x] 借鉴 Agent-Musume 第一批：静息小动作 5 个（扶头花、偷瞄、抬颌轻哼、伸懒腰、打盹惊醒），一次性片段 act_*
 - [x] 项目改名 claude-pet → claude-ojousama（GitHub、文件夹、说明）
 - [x] Agent-Musume 第二批：改文件时写字（新 write 状态）、完成点赞、出错捂脸、确认等太久再提醒、深夜劝睡
+- [x] 眼睛返工：write↔idle、write→think、act_done、act_oops 出现眼皮错乱/一睁一闭，加 EYE_NEG 负面词各重生成 2 版，逐帧放大眼睛验收后全部选 v3；**教训：验收必须逐帧放大看眼睛，不能只看 8 帧缩略图**（D:\AI\eye_audit.py）
 - [ ] Agent-Musume 第三批：饭点和节日
 - [ ] 想法：happy 关键帧补上书；挥手；开机自启

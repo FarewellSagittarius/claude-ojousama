@@ -40,6 +40,8 @@ STATIC = " The camera is completely static, the framing never changes, the backg
 MOUTH_POS = " Her mouth stays softly closed and still the whole time; she is not talking."
 MOUTH_NEG = "，说话，张嘴，嘴巴一张一合，嘴唇在动，口型变化，唱歌，打哈欠"
 MOUTH_FREE = {"talk", "happy"}           # states whose mouth may move
+# eyes: Wan sometimes deforms them mid-blink (write->idle had half-closed, lopsided lids for two frames)
+EYE_NEG = "，眼睛变形，两只眼睛不对称，一只眼睁一只眼闭，眼皮线条错乱，眼睛模糊"
 # per-state extra negatives: the resting pose must stay calm with open eyes (blinks only)
 EXTRA_NEG = {"act_stretch": "，手臂张开，举起双臂，甩动书本，书飞出去，大幅度动作",
              "act_flower": "，长时间闭眼，透明的手，多余的手",
@@ -327,7 +329,7 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
     prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
               "to the last pose: " + TRANS[f"{a}:{b}"] + STATIC)
     files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-ojousama/trans/{name}/f", quality, end="_trans_B",
-                             closed=mouth_closed(a, b)))
+                             closed=mouth_closed(a, b), neg_extra=EYE_NEG))
     return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed, "quality": quality,
                                          "mouth_closed": mouth_closed(a, b)})
 
@@ -413,7 +415,8 @@ def main():
         seed = a.seed if a.seed is not None else random.randint(0, 2**48)
         t = time.time()
         files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-ojousama/clips/{st}/f", a.quality,
-                                 closed=mouth_closed(st), neg_extra=EXTRA_NEG.get(st, "")))
+                                 closed=mouth_closed(st),
+                                 neg_extra=EXTRA_NEG.get(st, "") + (EYE_NEG if st.startswith("act_") else "")))
         meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st))
         webm = postprocess(st, files, meta)
         print(f"{st} seed={seed} {time.time()-t:.0f}s -> {webm.name} ({webm.stat().st_size//1024} KB)", flush=True)
