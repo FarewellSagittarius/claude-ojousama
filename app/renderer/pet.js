@@ -183,9 +183,12 @@ function pickWalkDir() {
 // ---------- one-shot resting actions (Agent-Musume-style small touches) ----------
 // played from the idle loop's wrap (same keyframe on both ends), then straight back to resting
 let lastAct = '';
+// reactions to Claude Code (claude.js queues them) and timed acts never come up at random
+const EVENT_ACTS = new Set(['act_done', 'act_oops']);
 function pickAct() {
   const h = new Date().getHours();
-  const ok = ACTS.filter((k) => k !== lastAct && (k !== 'act_doze' || (h >= 13 && h < 16) || h >= 22 || h < 2));
+  const ok = ACTS.filter((k) => k !== lastAct && !EVENT_ACTS.has(k) && !TIMED[k] &&
+    (k !== 'act_doze' || (h >= 13 && h < 16) || h >= 22 || h < 2));
   const k = ok.length ? ok[Math.floor(Math.random() * ok.length)] : '';
   if (k) lastAct = k;
   return k;
@@ -194,6 +197,32 @@ function playAct(k) {
   const key = `idle__${k}`;
   if (!k || !trans[key] || P.mode !== 'ground' || P.state !== 'idle' || P.anim.kind !== 'loop') return false;
   P.pending = () => { handOver(true); P.plan = [key]; P.target = { st: 'idle' }; P.pending = null; playNextTrans(now_()); };
+  return true;
+}
+
+// ---------- timed acts (Agent-Musume batch 3): festivals by date, meals by the clock ----------
+// each plays at most once a day, then she says one line (talk + bubble); festivals come first
+const TOJI = { 2026: '12-22', 2027: '12-22' };                 // 冬至, 国立天文台 暦要項
+const md = (d) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const hm = (d) => d.getHours() + d.getMinutes() / 60;
+const TIMED = {
+  act_newyear: { when: (d) => md(d) >= '01-01' && md(d) <= '01-03' && hm(d) >= 8, say: '新年快乐。今年也请多多关照。' },
+  act_toji: { when: (d) => md(d) === (TOJI[d.getFullYear()] || '12-22') && hm(d) >= 9, say: '今天冬至了。柚子汤和汤圆，您选哪个？' },
+  act_xmas: { when: (d) => (md(d) === '12-24' && hm(d) >= 17) || md(d) === '12-25', say: '圣诞快乐。这份礼物……才不是特意为您准备的。' },
+  act_tea: { when: (d) => hm(d) >= 7 && hm(d) < 9.5, say: '早安。先喝口红茶，今天也从容一点吧。' },
+  act_lunch: { when: (d) => hm(d) >= 11.75 && hm(d) < 13.5, say: '午饭时间到了。您也别忘了吃饭。' },
+  act_dinner: { when: (d) => hm(d) >= 18 && hm(d) < 20, say: '……好像闻到晚饭的香味了。您也该吃晚饭了。' },
+};
+const timedPlayed = (() => { try { return JSON.parse(localStorage.getItem('ojousama.timed') || '{}'); } catch { return {}; } })();
+function dueTimed() {
+  const d = new Date(), day = d.toDateString();
+  return Object.keys(TIMED).find((k) => trans[`idle__${k}`] && timedPlayed[k] !== day && TIMED[k].when(d)) || '';
+}
+function playTimed(k) {
+  if (!playAct(k)) return false;
+  timedPlayed[k] = new Date().toDateString();
+  try { localStorage.setItem('ojousama.timed', JSON.stringify(timedPlayed)); } catch { /* in-memory only */ }
+  if (TIMED[k].say) P.sayNext = TIMED[k].say;
   return true;
 }
 
@@ -293,9 +322,12 @@ function step(now, dt) {
   if (cw) {
     if (now > P.until && !P.pending && a.kind !== 'trans') { if (P.state !== cw) request(cw); else P.until = now + rand(5, 10); }
   } else if (P.auto && now > P.until && !P.pending && a.kind !== 'trans' && !P.stroll) {
+    const tk = dueTimed();
+    if (tk && P.state === 'sleep') P.lastTouch = now;           // meal time / festival: she wakes up for it
     if (now - P.lastTouch > SLEEP_AFTER) request('sleep');
     else if (P.state !== 'idle') request('idle');               // every action comes back to resting
     else if (Math.abs(figureX() - P.homeX) > AWAY) startStroll(true);   // got moved away: walk home
+    else if (tk && Math.random() < 0.35 && playTimed(tk)) { /* meal / festival */ }
     else {
       const next = pick({ rest: 32, act: ACTS.length ? 15 : 0, stroll: 14, think: 14, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
       if (next === 'rest') P.until = now + rand(30, 60);

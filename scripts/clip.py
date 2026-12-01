@@ -45,6 +45,13 @@ EYE_NEG = "，眼睛变形，两只眼睛不对称，一只眼睁一只眼闭，
 # per-state extra negatives: the resting pose must stay calm with open eyes (blinks only)
 EXTRA_NEG = {"act_stretch": "，手臂张开，举起双臂，甩动书本，书飞出去，大幅度动作",
              "act_flower": "，长时间闭眼，透明的手，多余的手",
+             # batch 3 (timed): props appear in the free hand and must leave cleanly
+             "act_tea": "，透明的手，多余的手，物品变形，茶水洒出，书掉落",
+             "act_lunch": "，透明的手，多余的手，物品变形，吃东西，书掉落",
+             "act_xmas": "，透明的手，多余的手，物品变形，书掉落",
+             "act_dinner": "，吃东西，透明的手，多余的手",
+             "act_newyear": "，转身，坐下，书掉落，大幅度动作",
+             "act_toji": "，透明的手，多余的手，大幅度动作",
              "idle": "，长时间闭眼，眯眼，打瞌睡，低头，转头，歪头，身体摇晃，大幅度动作，手臂动作，表情变化"}
 
 
