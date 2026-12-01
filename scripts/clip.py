@@ -190,6 +190,9 @@ def fix_boots(f: np.ndarray) -> np.ndarray:
 
 
 SEAM = 8   # frames (0.5 s) over which the loop end eases back into frame 0
+# A blink inside the seam window gets cross-faded with frame 0's open eyes -> ghosted double eyes.
+# Per state: shorter window that starts after the last blink (think blinks at raw 73-77, eyes open from 78).
+SEAM_K = {"think": 2}
 
 
 def seam(frames: list, k: int = SEAM) -> list:
@@ -220,7 +223,7 @@ def encode(state: str, d: Path, meta: dict) -> Path:
     raw = [fix_boots(np.asarray(defringe(Image.open(f).convert("RGBA"), r=2))) for f in sorted((d / "rgba").glob("*.png"))]
     loop = d / "rgba_loop"
     loop.mkdir(exist_ok=True)   # overwrite in place: OneDrive may lock files we just wrote
-    for i, f in enumerate(seam(raw)):
+    for i, f in enumerate(seam(raw, SEAM_K.get(state, SEAM))):
         Image.fromarray(f, "RGBA").save(loop / f"{i:03d}.png")
     ASSET.mkdir(parents=True, exist_ok=True)
     webm = ASSET / f"{state}.webm"
