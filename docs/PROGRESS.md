@@ -32,4 +32,6 @@
 - [x] 走路滑步原理性解决：世界坐标走路片段（她在固定镜头里真的走过去）+ 全屏透明覆盖层 app，踩地脚在屏幕上原地不动（docs/review/round6.md）
 - [x] Claude Code 状态联动：HTTP 钩子（Claude Code 直接 POST 到桌宠本机端口，不另起进程；CLI 已升到 2.1.333） → 工作中看书 + 灰气泡显示当前步骤、需要确认时朝你喊 + 橙色气泡 + 系统通知、完成时开心 + 绿色气泡显示回复开头（托盘菜单一键连接/断开）
 - [x] Cowork 本地会话：只读跟踪 audit.jsonl（app/cowork-watch.js），与 Claude Code 钩子共用气泡；云端 Cowork 会话本机无日志，暂不支持
+- [x] Round 7：嘴只在说话/大笑时动（--quality + 闭嘴提示，重做 6 个循环 + 9 段过渡）；新静息 idle（几乎不动、会眨眼）；说话必配气泡；行为改为静息为主、低频动作；散步原地往返、转身时吸收步幅残差（docs/review/round7.md）
+- [ ] 借鉴 Agent-Musume 的动作设定（docs/ideas/agent-musume.md），先做静息小变化
 - [ ] 想法：happy 关键帧补上书；挥手；开机自启

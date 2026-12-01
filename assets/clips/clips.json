@@ -18,10 +18,12 @@
    320,
    610
   ],
-  "seed": 78945395096886,
+  "seed": 266641938163337,
   "fps": 16,
   "frames": 80,
-  "size": 640
+  "size": 640,
+  "quality": true,
+  "mouth_closed": true
  },
  "talk": {
   "scale_vs_sprite": 1.22137,
@@ -51,10 +53,12 @@
    320,
    610
   ],
-  "seed": 84346186188884,
+  "seed": 119279956342915,
   "fps": 16,
   "frames": 80,
-  "size": 640
+  "size": 640,
+  "quality": true,
+  "mouth_closed": true
  },
  "pout": {
   "scale_vs_sprite": 1.21739,
@@ -62,10 +66,12 @@
    320,
    610
   ],
-  "seed": 187930867581586,
+  "seed": 236850839585141,
   "fps": 16,
   "frames": 80,
-  "size": 640
+  "size": 640,
+  "quality": true,
+  "mouth_closed": true
  },
  "sad": {
   "scale_vs_sprite": 1.22673,
@@ -73,10 +79,12 @@
    320,
    610
   ],
-  "seed": 218451967492741,
+  "seed": 197044696842500,
   "fps": 16,
   "frames": 80,
-  "size": 640
+  "size": 640,
+  "quality": true,
+  "mouth_closed": true
  },
  "sleep": {
   "scale_vs_sprite": 1.34454,
@@ -84,10 +92,12 @@
    320,
    610
   ],
-  "seed": 159421203233635,
+  "seed": 82287640644054,
   "fps": 16,
   "frames": 80,
-  "size": 640
+  "size": 640,
+  "quality": true,
+  "mouth_closed": true
  },
  "walk_left": {
   "scale_vs_sprite": 0.86862,

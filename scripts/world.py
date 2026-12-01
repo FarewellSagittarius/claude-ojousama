@@ -219,6 +219,9 @@ def main():
     ap.add_argument("--dist", type=int)
     ap.add_argument("--fast", action="store_true", help="4-step lightning instead of the 20-step full model")
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--match", help="loop: pin travel per cycle to this existing walk's (e.g. walk_left)")
+    ap.add_argument("--tol", type=float, default=0.03, help="loop: accepted stride mismatch vs the pinned travel")
+    ap.add_argument("--tries", type=int, default=8, help="loop: max free-run seeds to find a matching stride")
     a = ap.parse_args()
     if a.kind == "repost":
         kind, names = a.items[0], a.items[1:]
@@ -234,7 +237,8 @@ def main():
             print(n, "reposted", w.name, "track end", tr[-1], flush=True)
         return
     if a.kind == "loop":
-        D0 = None          # travel per cycle of the first walk: every later walk is pinned to the same
+        D0 = abs(json.loads((C.ASSET / "clips.json").read_text(encoding="utf-8"))[a.match]["end_dx"]) if a.match else None
+                           # travel per cycle of the first walk (or of --match): every later walk is pinned to the same
                            # value, so a stroll out and back (one cycle each way) ends exactly at home
         for it in a.items:
             seed = a.seed if a.seed is not None else random.randint(0, 2**48)
@@ -243,15 +247,27 @@ def main():
             gen("loop", it, it, 0, False, seed)
             mm = json.loads((C.ASSET / "clips.json").read_text(encoding="utf-8"))[it]
             j, dx = mm["frames"], mm["end_dx"]
+            L = max(33, int(round(j / 4)) * 4 + 1)        # Wan length 4n+1 = one whole natural gait cycle
+            nat = abs(dx * (L - 1) / j)                   # natural travel over that cycle
             if D0 is None:
-                L = max(33, int(round(j / 4)) * 4 + 1)    # Wan length 4n+1, about one natural cycle
-                D = D0 = abs(round(dx * (L - 1) / j))
+                D = D0 = round(nat)
             else:
-                # the 4n+1 length whose natural travel is closest to D0; pin to D0 (residual slide = err)
-                L = min(range(33, 121, 4), key=lambda n: abs(abs(dx) * (n - 1) / j - D0))
+                # the loop must be ONE whole gait cycle (else the model has to fake the missing part of a
+                # step and the stance foot slides) and travel D0 (so strolls out and back end at home).
+                # Stride varies between seeds: try free runs until one's natural cycle travels ~D0.
+                tries = [(abs(nat - D0) / D0, seed, j, dx, L)]
+                while tries[-1][0] > a.tol and len(tries) < a.tries:
+                    seed = random.randint(0, 2**48)
+                    gen("loop", it, it, 0, False, seed)
+                    mm = json.loads((C.ASSET / "clips.json").read_text(encoding="utf-8"))[it]
+                    j, dx = mm["frames"], mm["end_dx"]
+                    L = max(33, int(round(j / 4)) * 4 + 1)
+                    tries.append((abs(abs(dx * (L - 1) / j) - D0) / D0, seed, j, dx, L))
+                    print(f"{it}: try seed {seed}: cycle {j} frames, {abs(dx * (L - 1) / j):.0f} px at L={L} "
+                          f"({tries[-1][0] * 100:.1f}% off {D0})", flush=True)
+                err, seed, j, dx, L = min(tries)
                 D = D0
-                print(f"{it}: natural travel at L={L} is {abs(dx) * (L - 1) / j:.0f} px, pinned to {D0} "
-                      f"({abs(abs(dx) * (L - 1) / j - D0) / D0 * 100:.1f}% foot slide)", flush=True)
+                print(f"{it}: using seed {seed}, L={L}, pinned to {D0} ({err * 100:.1f}% foot slide)", flush=True)
             print(f"{it}: natural cycle {j} frames / {dx} px -> pinned loop L={L}, D={D}", flush=True)
             # pass 2: pinned first/last frame (end = start moved by D), full model unless --fast
             w, tr = gen("loop", it, it, D, not a.fast, seed, length=L)

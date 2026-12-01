@@ -215,6 +215,21 @@ function step(now, dt) {
   if (P.mode !== 'ground') return;
 
   const a = P.anim;
+  // Stroll turnaround: the two walk loops each keep their own natural stride (forcing one stride onto
+  // the other makes the stance foot slide), so out-and-back would leave a few px of residual (n cycles x
+  // stride difference). She shuffles in place while turning anyway, so the residual is absorbed there,
+  // eased over the whole turn clip; the walk back then ends exactly at home.
+  if (a.kind === 'trans' && P.stroll && P.stroll.phase === 'back' && /^walk_(left|right)__walk_/.test(a.name)) {
+    const s = P.stroll;
+    if (!s.fix) {
+      const back = vkey('walk', -s.dir), mb = CM[back], tb = TM[`${back}__idle`];
+      const end = P.anchorX + s.cycles * mb.end_dx * kOf(mb) + (tb ? tb.end_dx * kOf(tb) : 0);
+      const dx = P.homeX - end;
+      s.fix = { base: P.anchorX, dx: Math.abs(dx) <= 40 ? dx : 0 };
+    }
+    P.anchorX = s.fix.base + s.fix.dx * ease(clamp(a.v.mt / (a.m.frames / a.m.fps), 0, 1));
+    if (a.v.ended) P.anchorX = s.fix.base + s.fix.dx;
+  }
   if (a.kind === 'trans' && a.v.ended) {
     P.anchorX += a.m.end_dx * kOf(a.m);            // the end keyframe sits end_dx further on
     if (P.plan.length) playNextTrans(now);
@@ -414,8 +429,9 @@ requestAnimationFrame(loop);
 if (pet.probe === 'stroll') {
   // stroll test: walk out and back three times, log where she stands vs home
   P.auto = false; let n = 0;
+  P.anchorX = P.homeX = Math.round(SW() / 2);
   setInterval(() => console.log('POS ' + now_().toFixed(2) + ' ' + P.state + ':' + P.anim.kind + ' fx=' + figureX().toFixed(1) + ' home=' + P.homeX + ' phase=' + (P.stroll ? P.stroll.phase : '-')), 250);
-  setInterval(() => { if (!P.stroll && P.state === 'idle' && P.anim.kind === 'loop' && n < 3) { n++; console.log('STROLL ' + n); startStroll(false); } }, 1000);
+  setInterval(() => { if (!P.stroll && P.state === 'idle' && P.anim.kind === 'loop' && n < 4) { n++; startStroll(false); console.log('STROLL ' + n + ' dir=' + P.stroll.dir + ' cycles=' + P.stroll.cycles); } }, 1000);
 } else if (pet.probe) {
   const seq = pet.probe.split(','); let k = 0;
   P.auto = false;
