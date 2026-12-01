@@ -21,6 +21,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import derive  # noqa: E402
+from matte import bleed, matte_frames  # noqa: E402
 from package import defringe  # noqa: E402
 
 REPO = derive.REPO
@@ -30,11 +31,20 @@ ASSET = REPO / "assets" / "clips"
 SIDE = 640                      # video canvas (multiple of 16)
 FIG_H = 560                     # figure height in the 640 px video
 GREEN = (0, 255, 0)
+# 12-01 night: generate on flat neutral grey at 960 px and cut her out with BiRefNet (scripts/matte.py).
+# Chroma keying green left olive/green strands in her hair that no post-processing could remove, and at
+# 640 px her face is only a few dozen pixels wide (eyes deform). Assets stay 640 px: everything below
+# is in 640-px coordinates; only the generation canvas is GEN.
+BG = (128, 128, 128)
+GEN = 960
+GS = GEN / 640
 FPS = 16
 NEG = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，"
        "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，"
        "杂乱的背景，背景变化，镜头移动，镜头缩放，人物走出画面，换衣服，换发型")
-STATIC = " The camera is completely static, the framing never changes, the background stays plain solid green."
+STATIC = " The camera is completely static, the framing never changes, the background stays plain solid neutral grey."
+# Wan likes to 'push in' mid-clip (her head grows, then snaps back): forbid camera moves explicitly
+ZOOM_NEG = "，镜头推进，镜头拉近，放大，特写，镜头移动，人物变大，头变大"
 # Wan likes to animate mouths on its own; outside talking/laughing her mouth must stay still.
 # (Only effective with --quality: the 4-step LoRA runs at cfg 1, where the negative prompt is ignored.)
 MOUTH_POS = " Her mouth stays softly closed and still the whole time; she is not talking."
@@ -70,10 +80,11 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
     a = np.asarray(im.getchannel("A"))
     rows = np.where(a.max(1) > 128)[0]
     foot = rows.max()
-    cv = Image.new("RGBA", (SIDE, SIDE), GREEN + (255,))
     ox = (SIDE - im.width) // 2
     oy = SIDE - 30 - foot                       # feet 30 px above the bottom edge
-    cv.alpha_composite(im, (ox, oy))
+    big = src.resize((round(src.width * s * GS), round(src.height * s * GS)), Image.LANCZOS)
+    cv = Image.new("RGBA", (GEN, GEN), BG + (255,))
+    cv.alpha_composite(big, (round((GEN - big.width) / 2), round((SIDE - 30) * GS) - _bbox(big)[3]))
     name = f"_clip_{state}"
     cv.convert("RGB").save(derive.COMFY / "input" / "claude" / f"{name}.png")
     # sprite (512 canvas, feet at y=500) -> clip pixel mapping, for the renderer
@@ -93,11 +104,11 @@ def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: b
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
         "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": prompt}},
-        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG + (MOUTH_NEG if closed else "") + neg_extra}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG + ZOOM_NEG + (MOUTH_NEG if closed else "") + neg_extra}},
         "img": {"class_type": "LoadImage", "inputs": {"image": f"claude/{img}.png"}},
         "img2": {"class_type": "LoadImage", "inputs": {"image": f"claude/{end or img}.png"}},
         "flf": {"class_type": "WanFirstLastFrameToVideo", "inputs": {
-            "positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "width": SIDE, "height": SIDE,
+            "positive": ["pos", 0], "negative": ["neg", 0], "vae": ["vae", 0], "width": GEN, "height": GEN,
             "length": frames, "batch_size": 1, "start_image": ["img", 0], "end_image": ["img2", 0]}},
     }
     for tag, unet, lora in (("hi", "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors"),
@@ -120,6 +131,12 @@ def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: b
     g["dec"] = {"class_type": "VAEDecode", "inputs": {"samples": ["k2", 0], "vae": ["vae", 0]}}
     g["save"] = {"class_type": "SaveImage", "inputs": {"images": ["dec", 0], "filename_prefix": prefix}}
     return g
+
+
+def to_asset(paths: list, tag: str) -> list:
+    """Generated GEN-px frames on grey -> 640-px RGBA (BiRefNet matte + unmixing, then downscale)."""
+    rgba = matte_frames(paths, bg=BG, tag=f"{tag}_{int(time.time())}")
+    return [np.asarray(Image.fromarray(f, "RGBA").resize((SIDE, SIDE), Image.LANCZOS)) for f in rgba]
 
 
 def key_green(rgb: np.ndarray) -> np.ndarray:
@@ -227,11 +244,11 @@ def ease(x):
 def encode(state: str, d: Path, meta: dict) -> Path:
     # edge pixels carry leftover key colour (pinkish/green fringes on the white boots after VP9 + keying):
     # recolour them from the nearby solid interior, same as the sprite packager does
-    raw = [fix_boots(np.asarray(defringe(Image.open(f).convert("RGBA"), r=2))) for f in sorted((d / "rgba").glob("*.png"))]
+    raw = [np.asarray(Image.open(f).convert("RGBA")) for f in sorted((d / "rgba").glob("*.png"))]
     loop = d / "rgba_loop"
     loop.mkdir(exist_ok=True)   # overwrite in place: OneDrive may lock files we just wrote
     for i, f in enumerate(seam(raw, SEAM_K.get(state, SEAM))):
-        Image.fromarray(f, "RGBA").save(loop / f"{i:03d}.png")
+        Image.fromarray(bleed(f), "RGBA").save(loop / f"{i:03d}.png")
     ASSET.mkdir(parents=True, exist_ok=True)
     webm = ASSET / f"{state}.webm"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(loop / "%03d.png"),
@@ -288,9 +305,9 @@ def ground_speed(state: str) -> list:
 def postprocess(state: str, files: list[str], meta: dict) -> Path:
     d = OUTC / state
     (d / "rgba").mkdir(parents=True, exist_ok=True)   # overwrite in place (OneDrive locks)
-    frames = [Image.open(derive.COMFY / "output" / f).convert("RGB") for f in sorted(files)]
-    frames = frames[:-1]                              # last == first: drop it for a seamless loop
-    keyed = [key_green(np.asarray(fr)) for fr in frames]
+    paths = [derive.COMFY / "output" / f for f in sorted(files)][:-1]   # last == first: drop it for a seamless loop
+    frames = paths
+    keyed = to_asset(paths, state)
     if state.startswith("walk"):
         keyed = stabilize(keyed)                      # walking in place: the window does the travelling
     for i, k in enumerate(keyed):
@@ -323,10 +340,9 @@ def place_common(state: str, s0: float) -> Image.Image:
     if state.startswith("walk"):      # walk loops are shown at idle height
         k *= (_bbox(Image.open(FR / "idle" / "open.png"))[3] - _bbox(Image.open(FR / "idle" / "open.png"))[1]) / \
              (_bbox(src)[3] - _bbox(src)[1])
-    im = src.resize((round(src.width * k), round(src.height * k)), Image.LANCZOS)
-    foot = _bbox(im)[3]
-    cv = Image.new("RGBA", (SIDE, SIDE), GREEN + (255,))
-    cv.alpha_composite(im, ((SIDE - im.width) // 2, SIDE - 30 - foot))
+    im = src.resize((round(src.width * k * GS), round(src.height * k * GS)), Image.LANCZOS)
+    cv = Image.new("RGBA", (GEN, GEN), BG + (255,))
+    cv.alpha_composite(im, (round((GEN - im.width) / 2), round((SIDE - 30) * GS) - _bbox(im)[3]))
     return cv.convert("RGB")
 
 
@@ -348,8 +364,7 @@ def post_transition(a: str, b: str, files: list, meta: dict) -> Path:
     name = f"{a}__{b}"
     d = OUTC / "trans" / name
     (d / "rgba").mkdir(parents=True, exist_ok=True)
-    frames = [key_green(np.asarray(Image.open(derive.COMFY / "output" / f).convert("RGB"))) for f in sorted(files)]
-    frames = [fix_boots(np.asarray(defringe(Image.fromarray(f, "RGBA"), r=2))) for f in frames]
+    frames = [bleed(f) for f in to_asset([derive.COMFY / "output" / f for f in sorted(files)], name)]
     # the last frames snap onto the end keyframe: ease them in (same idea as the loop seam, toward the end)
     for i, f in enumerate(frames):
         Image.fromarray(f, "RGBA").save(d / "rgba" / f"{i:03d}.png")
