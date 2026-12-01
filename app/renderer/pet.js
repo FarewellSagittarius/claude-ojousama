@@ -206,12 +206,12 @@ const TOJI = { 2026: '12-22', 2027: '12-22' };                 // 冬至, 国立
 const md = (d) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const hm = (d) => d.getHours() + d.getMinutes() / 60;
 const TIMED = {
-  act_newyear: { when: (d) => md(d) >= '01-01' && md(d) <= '01-03' && hm(d) >= 8, say: '新年快乐。今年也请多多关照。' },
-  act_toji: { when: (d) => md(d) === (TOJI[d.getFullYear()] || '12-22') && hm(d) >= 9, say: '今天冬至了。柚子汤和汤圆，您选哪个？' },
-  act_xmas: { when: (d) => (md(d) === '12-24' && hm(d) >= 17) || md(d) === '12-25', say: '圣诞快乐。这份礼物……才不是特意为您准备的。' },
-  act_tea: { when: (d) => hm(d) >= 7 && hm(d) < 9.5, say: '早安。先喝口红茶，今天也从容一点吧。' },
-  act_lunch: { when: (d) => hm(d) >= 11.75 && hm(d) < 13.5, say: '午饭时间到了。您也别忘了吃饭。' },
-  act_dinner: { when: (d) => hm(d) >= 18 && hm(d) < 20, say: '……好像闻到晚饭的香味了。您也该吃晚饭了。' },
+  act_newyear: { when: (d) => md(d) >= '01-01' && md(d) <= '01-03' && hm(d) >= 8, say: '新年快乐。新的一年，我们都别输给自己。' },
+  act_toji: { when: (d) => md(d) === (TOJI[d.getFullYear()] || '12-22') && hm(d) >= 9, say: '今天冬至。柚子汤还是汤圆？我两样都要。' },
+  act_xmas: { when: (d) => (md(d) === '12-24' && hm(d) >= 17) || md(d) === '12-25', say: '圣诞快乐。礼物只是顺手准备的，别想太多。' },
+  act_tea: { when: (d) => hm(d) >= 7 && hm(d) < 9.5, say: '早安。一天从一杯红茶开始，才算有格调。' },
+  act_lunch: { when: (d) => hm(d) >= 11.75 && hm(d) < 13.5, say: '午饭时间。空着肚子做事，可不是聪明人的做法。' },
+  act_dinner: { when: (d) => hm(d) >= 18 && hm(d) < 20, say: '晚饭时间到了。我先去用餐，你也别拖着。' },
 };
 const timedPlayed = (() => { try { return JSON.parse(localStorage.getItem('ojousama.timed') || '{}'); } catch { return {}; } })();
 function dueTimed() {
