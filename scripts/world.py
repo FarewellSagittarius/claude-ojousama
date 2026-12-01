@@ -69,8 +69,12 @@ def place(state: str, cx: float) -> Image.Image:
     return cv.convert("RGB")
 
 
+# walking: eyes and feet are where the old fast-mode walks failed (lopsided lids, sliding / backwards steps)
+WALK_NEG = "，滑步，脚在地上滑动，倒着走，原地踏步，脚穿过地面，腿交叉变形，多余的腿，书掉落，透明的头发，绿色的头发"
+
+
 def wide_graph(a_img, b_img, prompt, frames, seed, prefix, quality, closed=False):
-    g = C.graph(a_img, prompt, frames, seed, prefix, quality, end=b_img, closed=closed)
+    g = C.graph(a_img, prompt, frames, seed, prefix, quality, end=b_img, closed=closed, neg_extra=C.EYE_NEG + WALK_NEG)
     g["flf"]["inputs"]["width"], g["flf"]["inputs"]["height"] = WW, WH
     return g
 
@@ -219,6 +223,8 @@ def main():
     ap.add_argument("--dist", type=int)
     ap.add_argument("--fast", action="store_true", help="4-step lightning instead of the 20-step full model")
     ap.add_argument("--seed", type=int)
+    ap.add_argument("--free", action="store_true", help="loop: one free run (natural gait, loop point found afterwards), "
+                    "full model unless --fast; no stride pinning")
     ap.add_argument("--match", help="loop: pin travel per cycle to this existing walk's (e.g. walk_left)")
     ap.add_argument("--tol", type=float, default=0.03, help="loop: accepted stride mismatch vs the pinned travel")
     ap.add_argument("--tries", type=int, default=8, help="loop: max free-run seeds to find a matching stride")
@@ -235,6 +241,15 @@ def main():
             fs = fs[-m["frames"] - 1:] if kind == "loop" else fs
             w, tr = post(kind, n, fs, {}, m["foot0"][0], m["end_dx"], "pinned" if kind == "loop" else False)
             print(n, "reposted", w.name, "track end", tr[-1], flush=True)
+        return
+    if a.kind == "loop" and a.free:
+        for it in a.items:
+            seed = a.seed if a.seed is not None else random.randint(0, 2**48)
+            t = time.time()
+            w, tr = gen("loop", it, it, 0, not a.fast, seed)
+            mm = json.loads((C.ASSET / "clips.json").read_text(encoding="utf-8"))[it]
+            print(f"{it} seed={seed} {time.time()-t:.0f}s free -> {w.name} cycle {mm['frames']} frames "
+                  f"{mm['end_dx']} px loop_err {mm.get('loop_err')}", flush=True)
         return
     if a.kind == "loop":
         D0 = abs(json.loads((C.ASSET / "clips.json").read_text(encoding="utf-8"))[a.match]["end_dx"]) if a.match else None

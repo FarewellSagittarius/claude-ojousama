@@ -426,7 +426,7 @@ def main():
         t = time.time()
         files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-ojousama/clips/{st}/f", a.quality,
                                  closed=mouth_closed(st),
-                                 neg_extra=EXTRA_NEG.get(st, "") + (EYE_NEG if st.startswith("act_") else "")))
+                                 neg_extra=EXTRA_NEG.get(st, "") + (EYE_NEG if st != "sleep" else "")))
         meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st))
         webm = postprocess(st, files, meta)
         print(f"{st} seed={seed} {time.time()-t:.0f}s -> {webm.name} ({webm.stat().st_size//1024} KB)", flush=True)

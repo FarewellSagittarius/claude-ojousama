@@ -412,17 +412,31 @@ function drawClip(g, a) {
   g.translate(FOOT.x, FOOT.y); g.scale(2 - P.squash.v, P.squash.v); g.translate(-FOOT.x, -FOOT.y);
   g.drawImage(a.v, originX - P.cx, originY - P.cy, m.size[0] * k, m.size[1] * k);
   g.restore();
+  if (pet.snap) {        // debug: any sudden change of where/how big the clip is drawn
+    const r = [originX, originY, m.size[0] * k, a.v];
+    if (lastRect && lastRect[3] === a.v && (Math.abs(r[2] - lastRect[2]) > 4 || Math.abs(r[0] - lastRect[0]) > 6 || Math.abs(r[1] - lastRect[1]) > 6))
+      console.log(`JUMP ${a.name || P.state} x${(r[0] - lastRect[0]).toFixed(1)} y${(r[1] - lastRect[1]).toFixed(1)} w${(r[2] - lastRect[2]).toFixed(1)}`);
+    lastRect = r;
+  }
 }
 
+let lastRect = null;
 function composeLayer(now) {
+  const a = P.anim;
+  if (P.mode === 'ground' && (a.kind === 'loop' || a.kind === 'trans')) {
+    // a clip that isn't decodable yet (start / seek / decoder stall): keep showing the last frame.
+    // Falling back to the old still sprites here made her jump in size and pose for a moment.
+    if (!(a.v.ready && a.v.readyState >= 2)) { if (pet.snap && now > P.holdUntil) console.log('STALL ' + (a.name || a.key || P.state)); return false; }
+    lg.setTransform(DPR, 0, 0, DPR, 0, 0);
+    lg.clearRect(0, 0, W, H);
+    lg.globalCompositeOperation = 'source-over';
+    drawClip(lg, a);
+    return true;
+  }
   lg.setTransform(DPR, 0, 0, DPR, 0, 0);
   lg.clearRect(0, 0, W, H);
   lg.globalCompositeOperation = 'source-over';
-  const a = P.anim;
-  if (P.mode === 'ground' && (a.kind === 'loop' || a.kind === 'trans')) {
-    if (a.v.ready && a.v.readyState >= 2) { drawClip(lg, a); return true; }
-    if (now < P.holdUntil) return false;
-  }
+  if (pet.snap && P.mode === 'ground') console.log('SPRITE ' + P.state);
   const key = baseKey();
   const blinkKey = key.replace(/\/(open|step_l|step_r)$/, '/blink');
   const bw = P.mode === 'ground' && has(blinkKey) && !/step_/.test(key) ? blinkWeight(now) : 0;
