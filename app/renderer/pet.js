@@ -49,7 +49,7 @@ const loops = {}, trans = {};
 for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) {
   CM[k] = norm(CM[k]);
   if (k.startsWith('act_')) { trans[`idle__${k}`] = video(`clips/${k}.webm`, false); TM[`idle__${k}`] = CM[k]; }
-  else loops[k] = video(`clips/${k}.webm`, true);
+  else { loops[k] = video(`clips/${k}.webm`, true); CM[k].state = k; }
 }
 const ACTS = Object.keys(CM).filter((k) => k.startsWith('act_'));
 for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }
@@ -85,6 +85,24 @@ const P = {
 };
 const vkey = (st, dir = P.dir) => (st === 'walk' ? (dir < 0 ? 'walk_left' : 'walk_right') : st);
 const kOf = (m) => S / m.scale_vs_sprite;
+// Display size per state. The state keyframes were drawn with different head sizes (talk/happy +10%,
+// sad +18%, sleeping sitting pose almost as tall as standing), so the head visibly grew on every
+// idle->talk/happy/sad/sleep change. Shrink those states (most of the head difference, a little of
+// the body); transitions ramp from one state's size to the other's, scaled about the feet.
+const DISP = { talk: 0.93, happy: 0.923, shy: 0.96, pout: 0.967, sad: 0.874, sleep: 0.886 };
+function dispOf(a) {
+  const m = a.m;
+  if (!m.from || !m.to) return DISP[m.state] || 1;      // loops; act_* clips have no state -> idle size
+  if (m.disp && a.v.duration) {                         // per-frame table from scripts/head_scale.py
+    const n = m.disp.length, x = Math.min(n - 1, (a.v.currentTime / a.v.duration) * (n - 1));
+    const i = Math.floor(x), f = x - i;
+    return m.disp[i] + (m.disp[Math.min(n - 1, i + 1)] - m.disp[i]) * f;
+  }
+  const d0 = DISP[m.from] || 1, d1 = DISP[m.to] || 1;
+  if (d0 === d1) return d0;
+  const t = a.v.duration ? Math.min(1, a.v.currentTime / a.v.duration) : 0;
+  return d0 + (d1 - d0) * t * t * (3 - 2 * t);
+}
 
 // she mostly stays at home: bottom-right by default, or wherever you last put her down
 function home() { P.anchorX = SW() - 200; P.homeX = P.anchorX; }
@@ -386,7 +404,7 @@ function drawSprite(g, source, alpha, now) {
 
 // a clip frame in screen space: clip pixel u -> anchorX + (u - foot0x + wraps*end_dx)*k
 function drawClip(g, a) {
-  const m = a.m, k = kOf(m);
+  const m = a.m, k = kOf(m) * dispOf(a);
   const originX = P.anchorX + (a.v.wraps * m.end_dx - m.foot0[0]) * k;
   const originY = groundY() - m.foot0[1] * k;
   g.save();
