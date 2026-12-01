@@ -35,6 +35,15 @@ NEG = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，
        "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，"
        "杂乱的背景，背景变化，镜头移动，镜头缩放，人物走出画面，换衣服，换发型")
 STATIC = " The camera is completely static, the framing never changes, the background stays plain solid green."
+# Wan likes to animate mouths on its own; outside talking/laughing her mouth must stay still.
+# (Only effective with --quality: the 4-step LoRA runs at cfg 1, where the negative prompt is ignored.)
+MOUTH_POS = " Her mouth stays softly closed and still the whole time; she is not talking."
+MOUTH_NEG = "，说话，张嘴，嘴巴一张一合，嘴唇在动，口型变化，唱歌，打哈欠"
+MOUTH_FREE = {"talk", "happy"}           # states whose mouth may move
+
+
+def mouth_closed(*states) -> bool:
+    return not any(s in MOUTH_FREE for s in states)
 PROMPTS = json.loads((REPO / "scripts" / "clip_prompts.json").read_text(encoding="utf-8"))
 
 
@@ -62,12 +71,15 @@ def keyframe_on_green(state: str) -> tuple[str, dict]:
     return name, {"scale_vs_sprite": round(k, 5), "foot": [SIDE // 2, int(oy + foot)]}
 
 
-def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False, end: str = None) -> dict:
+def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: bool = False, end: str = None,
+          closed: bool = False) -> dict:
+    if closed:
+        prompt = prompt.replace(STATIC, "") + MOUTH_POS + (STATIC if STATIC in prompt else "")
     g = {
         "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
         "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "wan_2.1_vae.safetensors"}},
         "pos": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": prompt}},
-        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG}},
+        "neg": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["clip", 0], "text": NEG + (MOUTH_NEG if closed else "")}},
         "img": {"class_type": "LoadImage", "inputs": {"image": f"claude/{img}.png"}},
         "img2": {"class_type": "LoadImage", "inputs": {"image": f"claude/{end or img}.png"}},
         "flf": {"class_type": "WanFirstLastFrameToVideo", "inputs": {
@@ -309,8 +321,10 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
     name = f"{a}__{b}"
     prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
               "to the last pose: " + TRANS[f"{a}:{b}"] + STATIC)
-    files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-pet/trans/{name}/f", quality, end="_trans_B"))
-    return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed})
+    files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-pet/trans/{name}/f", quality, end="_trans_B",
+                             closed=mouth_closed(a, b)))
+    return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed, "quality": quality,
+                                         "mouth_closed": mouth_closed(a, b)})
 
 
 def post_transition(a: str, b: str, files: list, meta: dict) -> Path:
@@ -393,8 +407,9 @@ def main():
         img, meta = keyframe_on_green(st)
         seed = a.seed if a.seed is not None else random.randint(0, 2**48)
         t = time.time()
-        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-pet/clips/{st}/f", a.quality))
-        meta["seed"] = seed
+        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-pet/clips/{st}/f", a.quality,
+                                 closed=mouth_closed(st)))
+        meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st))
         webm = postprocess(st, files, meta)
         print(f"{st} seed={seed} {time.time()-t:.0f}s -> {webm.name} ({webm.stat().st_size//1024} KB)", flush=True)
 

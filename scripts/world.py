@@ -69,8 +69,8 @@ def place(state: str, cx: float) -> Image.Image:
     return cv.convert("RGB")
 
 
-def wide_graph(a_img, b_img, prompt, frames, seed, prefix, quality):
-    g = C.graph(a_img, prompt, frames, seed, prefix, quality, end=b_img)
+def wide_graph(a_img, b_img, prompt, frames, seed, prefix, quality, closed=False):
+    g = C.graph(a_img, prompt, frames, seed, prefix, quality, end=b_img, closed=closed)
     g["flf"]["inputs"]["width"], g["flf"]["inputs"]["height"] = WW, WH
     return g
 
@@ -199,13 +199,13 @@ def gen(kind, a, b, dist, quality, seed, length=None):
         name, frames = f"{a}__{b}", C.TFRAMES
         prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
                   "to the last pose, really stepping across the ground: " + C.TRANS[f"{a}:{b}"] + C.STATIC)
-    g = wide_graph("_w_A", "_w_B", prompt, frames, seed, f"claude-pet/world/{name}/f", quality)
+    g = wide_graph("_w_A", "_w_B", prompt, frames, seed, f"claude-pet/world/{name}/f", quality, closed=C.mouth_closed(a, b))
     if kind == "loop" and not length:
         del g["flf"]["inputs"]["end_image"]         # free run: the loop point is found afterwards
     files = derive.run(g)
     # every figure is placed FIG px tall in the clip (walking keyframes normalised to idle height),
     # so one mapping shows all of them at idle's on-screen height
-    meta = {"scale_vs_sprite": round(2 * FIG / IDLE_H, 5), "seed": seed}
+    meta = {"scale_vs_sprite": round(2 * FIG / IDLE_H, 5), "seed": seed, "quality": quality, "mouth_closed": C.mouth_closed(a, b)}
     if kind == "trans":
         meta.update({"from": a, "to": b})
     mode = ("pinned" if length else "free") if kind == "loop" else False

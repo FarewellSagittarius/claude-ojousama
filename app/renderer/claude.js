@@ -12,6 +12,18 @@ const bT = bubble.querySelector('.t'), bD = bubble.querySelector('.d');
 const STALE = 10 * 60;            // no event for 10 min while "working": treat as interrupted (Esc fires no Stop)
 const PRI = { ask: 4, wait: 3, done: 2, work: 1, idle: 0 };
 const LABEL = { work: '工作中', ask: '需要你确认', done: '完成啦', wait: '在等你回复' };
+// Her mouth only moves when she is really saying something, so talking always comes with a line.
+const CH = { since: -1, text: '' };
+const LINES = ['哼，今天也要好好加油哦。', '这本书写得还不错呢。', '有什么想让我帮忙的吗？', '别一直盯着屏幕，记得眨眨眼。',
+  '喝口水，休息一下吧。', '本小姐今天心情还不错。', '你在忙什么呀？说来听听。', '要不要起来伸个懒腰？', '我会一直在这里陪着你的。'];
+function chatterLine() {
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  const timed = h >= 6 && h < 10 ? '早上好～今天也请多指教。' : h >= 11.5 && h < 13.5 ? '到饭点了，先去吃饭吧。'
+    : h >= 22 ? '已经很晚了，早点休息哦。' : h < 5 ? '这么晚还不睡？身体要紧。' : null;
+  if (timed && Math.random() < 0.5) return timed;
+  let l; do { l = LINES[Math.floor(Math.random() * LINES.length)]; } while (l === CH.text && LINES.length > 1);
+  return l;
+}
 
 function sess(e) {
   let s = CL.sessions.get(e.sid);
@@ -96,8 +108,16 @@ function render_() {
     others++;
     if (!top || PRI[s.phase] > PRI[top.phase] || (PRI[s.phase] === PRI[top.phase] && s.last > top.last)) top = s;
   }
-  if (pet.probe || pet.snap) console.log('CLAUDE ' + [...CL.sessions.values()].map((s) => `${s.proj}:${s.phase}`).join(',') + ' | want=' + CL.want + ' | ' + (top ? `${top.phase} ${top.detail}` : '-'));
-  if (!top) { bubble.className = ''; bubble.dataset.sid = ''; return; }
+  if ((pet.probe || pet.snap) && CL.sessions.size) console.log('CLAUDE ' + [...CL.sessions.values()].map((s) => `${s.proj}:${s.phase}`).join(',') + ' | want=' + CL.want + ' | ' + (top ? `${top.phase} ${top.detail}` : '-'));
+  if (!top) {
+    if (P.mode === 'ground' && P.state === 'talk') {
+      if (CH.since !== P.since) { CH.since = P.since; CH.text = chatterLine(); }
+      bubble.className = 'show say'; bubble.dataset.sid = '';
+      bT.textContent = ''; bD.textContent = CH.text;
+      if (pet.snap) setTimeout(() => pet.capture({ x: Math.max(0, P.cx - 60), y: Math.max(0, P.cy - 60), width: 440, height: 400 }, 'say'), 1500);
+    } else { bubble.className = ''; bubble.dataset.sid = ''; }
+    return;
+  }
   bubble.className = 'show ' + top.phase;
   bubble.dataset.sid = top.sid;
   bT.textContent = `${top.proj} · ${LABEL[top.phase]}` + (others > 1 ? `（另有 ${others - 1} 个）` : '');
@@ -106,15 +126,18 @@ function render_() {
 }
 
 // stale sessions + bubble placement (above her head, follows her everywhere, kept on screen)
+let lastSt = '';
 function tick() {
   const now = now_();
   let changed = false;
+  const st = P.mode + P.state + P.since;
+  if (st !== lastSt) { lastSt = st; render_(); }
   for (const s of CL.sessions.values()) if ((s.phase === 'work' || s.phase === 'ask') && now - s.last > STALE) { setPhase(s, 'idle', ''); changed = true; }
   if (changed) update();
   if (bubble.classList.contains('show')) {
     const w = bubble.offsetWidth, h = bubble.offsetHeight;
     const x = clamp(P.cx + FOOT.x - w / 2, 6, window.innerWidth - w - 6);
-    const y = clamp(P.cy + 70 - h, 4, window.innerHeight - h - 4);
+    const y = clamp(P.cy + 88 - h, 4, window.innerHeight - h - 4);
     bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   requestAnimationFrame(tick);
@@ -131,6 +154,7 @@ bubble.addEventListener('mouseup', (e) => {
   e.stopPropagation();
   const s = CL.sessions.get(bubble.dataset.sid);
   if (s) dismiss(s);
+  else if (P.state === 'talk') request('idle', { urgent: true });   // she stops talking when you wave her off
 });
 bubble.addEventListener('mousedown', (e) => e.stopPropagation());
 
