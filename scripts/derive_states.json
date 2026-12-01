@@ -118,6 +118,13 @@
       "extra_refs": [
         "D06_道具_皮面纹章书"
       ]
+    },
+    "write": {
+      "base_refs": [
+        "_kf_think"
+      ],
+      "extra_refs": [],
+      "prompt": "Keep image 1 exactly: the same chibi girl, the same proportions, outfit, hair, flower ornament, framing and position. Change only her hands: she holds the open leather book against her other forearm and writes in it with a slender white quill pen held in the hand on the right side of the image, the pen tip touching the page. Calm, focused expression, eyes looking down at the page, mouth closed. Plain white background."
     }
   }
 }

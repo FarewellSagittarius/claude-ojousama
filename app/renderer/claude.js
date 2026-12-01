@@ -33,11 +33,11 @@ function sess(e) {
   return s;
 }
 function setPhase(s, phase, detail) {
-  if (phase !== s.phase) s.hidden = false;
+  if (phase !== s.phase) { s.hidden = false; s.since = now_(); s.esc = 0; }
   s.phase = phase;
   if (detail !== undefined) s.detail = detail;
 }
-function notify(s, title, body, silent) { pet.notify({ sid: s.sid, title, body, silent }); }
+function notify(s, title, body, silent) { if (pet.snap) console.log('NOTIFY ' + title); pet.notify({ sid: s.sid, title, body, silent }); }
 
 pet.on('claude', (e) => {
   const now = now_();
@@ -46,8 +46,8 @@ pet.on('claude', (e) => {
   const s = sess(e);
   switch (e.ev) {
     case 'SessionStart': break;
-    case 'UserPromptSubmit': s.t0 = now; setPhase(s, 'work', '思考中…'); break;
-    case 'PreToolUse': setPhase(s, 'work', e.detail); break;
+    case 'UserPromptSubmit': s.t0 = now; s.tool = ''; s.esc = 0; setPhase(s, 'work', '思考中…'); break;
+    case 'PreToolUse': setPhase(s, 'work', e.detail); s.tool = e.tool || ''; break;
     case 'PostToolUse': if (s.phase === 'ask') setPhase(s, 'work', e.detail); break;
     case 'PostToolUseFailure':
       if (e.interrupt) setPhase(s, 'idle', '');            // you pressed Esc: no Stop will follow
@@ -56,7 +56,7 @@ pet.on('claude', (e) => {
     case 'StopFailure':
       setPhase(s, 'done', '出错停下了' + (e.text ? '：' + e.text : ''));
       notify(s, `${s.proj}：出错停下了`, e.text || '');
-      if (P.mode === 'ground' && topActive() === null) request('sad', { urgent: true });
+      if (P.mode === 'ground' && topActive() === null) { P.queueAct = 'act_oops'; P.queueFallback = 'sad'; request('idle', { urgent: true }); }
       break;
     case 'PermissionRequest':
       if (s.phase !== 'ask') notify(s, `${s.proj}：需要你确认`, e.detail || '');
@@ -71,7 +71,13 @@ pet.on('claude', (e) => {
       const dur = now - s.t0;
       setPhase(s, 'done', e.text || '这一轮做完了');
       if (dur > 45) notify(s, `${s.proj}：完成啦`, e.text || '', true);
-      if (P.mode === 'ground' && topActive() === null) request('happy', { urgent: true });
+      if (P.mode === 'ground' && topActive() === null) {
+        P.queueAct = 'act_done'; P.queueFallback = 'happy';
+        request('idle', { urgent: true });
+        const d = new Date(), h = d.getHours(), night = h >= 23 || h < 4;
+        const key = new Date(d.getTime() - 4 * 3600e3).toDateString();   // a 'night' runs until 4 am
+        if (night && CL.nightSaid !== key) { CL.nightSaid = key; P.sayNext = '夜深了，您也该休息了。剩下的明天再说吧。'; }
+      }
       break;
     }
   }
@@ -90,7 +96,16 @@ function topActive() {
   for (const s of CL.sessions.values()) if ((s.phase === 'ask' && !s.hidden) || s.phase === 'work') if (!best || PRI[s.phase] > PRI[best.phase]) best = s;
   return best;
 }
-function claudeState() { const s = topActive(); return s ? (s.phase === 'ask' ? 'talk' : 'think') : null; }
+const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
+let workPose = 'think', workPoseT = 0;
+function claudeState() {
+  const s = topActive();
+  if (!s) return null;
+  if (s.phase === 'ask') return 'talk';
+  const want = EDIT_TOOLS.has(s.tool) && loops.write ? 'write' : 'think';
+  if (want !== workPose && now_() - workPoseT > 6) { workPose = want; workPoseT = now_(); }
+  return workPose;
+}
 
 function update() {
   const want = claudeState();
@@ -111,7 +126,7 @@ function render_() {
   if ((pet.probe || pet.snap) && CL.sessions.size) console.log('CLAUDE ' + [...CL.sessions.values()].map((s) => `${s.proj}:${s.phase}`).join(',') + ' | want=' + CL.want + ' | ' + (top ? `${top.phase} ${top.detail}` : '-'));
   if (!top) {
     if (P.mode === 'ground' && P.state === 'talk') {
-      if (CH.since !== P.since) { CH.since = P.since; CH.text = chatterLine(); }
+      if (CH.since !== P.since) { CH.since = P.since; CH.text = P.sayNext || chatterLine(); P.sayNext = null; }
       bubble.className = 'show say'; bubble.dataset.sid = '';
       bT.textContent = ''; bD.textContent = CH.text;
       if (pet.snap) setTimeout(() => pet.capture({ x: Math.max(0, P.cx - 60), y: Math.max(0, P.cy - 60), width: 440, height: 400 }, 'say'), 1500);
@@ -134,6 +149,16 @@ function tick() {
   if (st !== lastSt) { lastSt = st; render_(); }
   for (const s of CL.sessions.values()) if ((s.phase === 'work' || s.phase === 'ask') && now - s.last > STALE) { setPhase(s, 'idle', ''); changed = true; }
   if (changed) update();
+  for (const s of CL.sessions.values()) {
+    if (s.phase !== 'ask' || s.hidden) continue;
+    const due = [60, 240, 420][s.esc || 0];
+    if (due !== undefined && now - s.since > due) {
+      s.esc = (s.esc || 0) + 1;
+      notify(s, `${s.proj}：还在等你确认`, s.detail || '');
+      if (bubble.dataset.sid === s.sid) { bubble.classList.remove('urgent'); void bubble.offsetWidth; bubble.classList.add('urgent'); }
+      if (pet.snap) console.log('URGENT ' + s.esc + ' ' + bubble.className);
+    }
+  }
   if (bubble.classList.contains('show')) {
     const w = bubble.offsetWidth, h = bubble.offsetHeight;
     const x = clamp(P.cx + FOOT.x - w / 2, 6, window.innerWidth - w - 6);

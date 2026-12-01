@@ -24,6 +24,8 @@
   #bubble.say { min-width: 0; font-size: 13.5px; padding: 8px 13px; }
   #bubble.say .t { display: none; }
   #bubble.wait .t { color: #3f6fa8; }
+  #bubble.ask.urgent { animation: shake 0.5s ease-in-out 3, pulse 1.2s ease-in-out infinite; }
+  @keyframes shake { 0%, 100% { margin-left: 0; } 25% { margin-left: -5px; } 75% { margin-left: 5px; } }
   @keyframes pulse { 0%, 100% { box-shadow: 0 3px 12px rgba(232, 131, 58, 0.25); } 50% { box-shadow: 0 0 0 5px rgba(232, 131, 58, 0.35); } }
 </style>
 </head>

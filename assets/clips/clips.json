@@ -329,5 +329,44 @@
   "fps": 16,
   "frames": 64,
   "size": 640
+ },
+ "write": {
+  "scale_vs_sprite": 1.19658,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 117345458099670,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 80,
+  "size": 640
+ },
+ "act_done": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 107431193586203,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 48,
+  "size": 640
+ },
+ "act_oops": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 167260217348806,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 48,
+  "size": 640
  }
 }

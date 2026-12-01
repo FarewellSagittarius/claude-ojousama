@@ -436,5 +436,65 @@
   "fps": 16,
   "frames": 33,
   "seed": 124022113445924
+ },
+ "think__write": {
+  "from": "think",
+  "to": "write",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 244200372241021,
+  "quality": true,
+  "mouth_closed": true
+ },
+ "write__think": {
+  "from": "write",
+  "to": "think",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 260133213337158,
+  "quality": true,
+  "mouth_closed": true
+ },
+ "idle__write": {
+  "from": "idle",
+  "to": "write",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 192198302654972,
+  "quality": true,
+  "mouth_closed": true
+ },
+ "write__idle": {
+  "from": "write",
+  "to": "idle",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 260342138910046,
+  "quality": true,
+  "mouth_closed": true
  }
 }

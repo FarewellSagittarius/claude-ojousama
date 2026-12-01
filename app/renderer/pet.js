@@ -119,6 +119,7 @@ function figureX() {
 }
 
 function enterState(st, now = now_(), fadeDur = 0.06) {
+  if (pet.snap) console.log('ENTER ' + st);
   P.state = st; P.since = now; P.plan = []; P.target = null; P.pending = null;
   P.until = now + (st === 'idle' ? rand(40, 90) : st === 'sleep' ? 1e9 : st === 'walk' ? rand(8, 16)
     : st === 'think' ? rand(10, 18) : rand(5, 8));
@@ -137,6 +138,7 @@ function route(fromK, toK) {
 
 function playNextTrans(now) {
   const name = P.plan.shift();
+  if (pet.snap) console.log('TRANS ' + name);
   snapshot(now, 0.06);
   P.anim = { kind: 'trans', name, v: trans[name], m: TM[name] };
   startVideo(trans[name]);
@@ -276,6 +278,14 @@ function step(now, dt) {
   P.hop = P.state === 'happy' && a.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
   if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
 
+  // something asked for a one-shot action (finished turn, error): play it once she is back to resting
+  if (P.queueAct && P.mode === 'ground' && P.state === 'idle' && a.kind === 'loop' && !P.pending) {
+    const k = P.queueAct; P.queueAct = null;
+    if (!playAct(k) && P.queueFallback) request(P.queueFallback, { urgent: true });
+    P.queueFallback = null;
+  } else if (P.sayNext && P.mode === 'ground' && P.state === 'idle' && a.kind === 'loop' && !P.pending && !P.queueAct) {
+    request('talk');                                  // claude.js picks up P.sayNext as her line
+  }
   // a stroll interrupted by something else (Claude, a click...) is dropped; she walks home later if needed
   if (P.stroll && P.state !== 'walk' && P.stroll.phase !== 'home' && !P.pending && a.kind !== 'trans') P.stroll = null;
   // Claude Code sessions (claude.js) take priority over free behaviour while they are working / need you

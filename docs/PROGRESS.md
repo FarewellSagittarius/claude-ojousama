@@ -35,5 +35,6 @@
 - [x] Round 7：嘴只在说话/大笑时动（--quality + 闭嘴提示，重做 6 个循环 + 9 段过渡）；新静息 idle（几乎不动、会眨眼）；说话必配气泡；行为改为静息为主、低频动作；散步原地往返、转身时吸收步幅残差（docs/review/round7.md）
 - [x] 借鉴 Agent-Musume 第一批：静息小动作 5 个（扶头花、偷瞄、抬颌轻哼、伸懒腰、打盹惊醒），一次性片段 act_*
 - [x] 项目改名 claude-pet → claude-ojousama（GitHub、文件夹、说明）
-- [ ] Agent-Musume 第二批：Claude 工作状态动作；第三批：饭点和节日
+- [x] Agent-Musume 第二批：改文件时写字（新 write 状态）、完成点赞、出错捂脸、确认等太久再提醒、深夜劝睡
+- [ ] Agent-Musume 第三批：饭点和节日
 - [ ] 想法：happy 关键帧补上书；挥手；开机自启
