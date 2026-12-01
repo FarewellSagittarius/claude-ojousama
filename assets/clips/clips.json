@@ -264,5 +264,70 @@
    296,
    299
   ]
+ },
+ "act_flower": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 168837602932425,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 48,
+  "size": 640
+ },
+ "act_peek": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 63071392320164,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 48,
+  "size": 640
+ },
+ "act_hmph": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 204469383101333,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 48,
+  "size": 640
+ },
+ "act_stretch": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 79379726619762,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 64,
+  "size": 640
+ },
+ "act_doze": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 160283850102468,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 64,
+  "size": 640
  }
 }
