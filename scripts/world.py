@@ -150,6 +150,8 @@ def post(kind, name, files, meta, x0, end_dx, is_loop):
         shutil.rmtree(d)
     (d / "rgba_loop").mkdir(parents=True)
     mat = C.matte_frames([derive.COMFY / "output" / f for f in sorted(files)], bg=C.BG, tag=f"w_{name}_{int(time.time())}")
+    if is_loop:                             # long walking runs drift the palette: hold frame 0's
+        mat = C.color_lock(mat)
     raw = [np.asarray(Image.fromarray(f, "RGBA").resize((WW, WH), Image.LANCZOS)) for f in mat]
     # a free-run walk can carry her out of the canvas: stop at the first frame where she isn't whole
     # (an empty frame crashed torso_track and cost a whole hour-long take twice on 12-02 night)

@@ -21,7 +21,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
 import derive  # noqa: E402
-from matte import bleed, matte_frames  # noqa: E402
+from matte import bleed, color_lock, matte_frames  # noqa: E402
 from package import defringe  # noqa: E402
 
 REPO = derive.REPO
@@ -143,6 +143,8 @@ def graph(img: str, prompt: str, frames: int, seed: int, prefix: str, quality: b
 def to_asset(paths: list, tag: str) -> list:
     """Generated GEN-px frames on grey -> 640-px RGBA (BiRefNet matte + unmixing, then downscale)."""
     rgba = matte_frames(paths, bg=BG, tag=f"{tag}_{int(time.time())}")
+    if "__" not in tag:                     # loops start and end on the keyframe: hold its palette
+        rgba = color_lock(rgba)
     return [np.asarray(Image.fromarray(f, "RGBA").resize((SIDE, SIDE), Image.LANCZOS)) for f in rgba]
 
 

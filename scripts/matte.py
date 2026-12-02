@@ -107,3 +107,23 @@ def bleed(f: np.ndarray) -> np.ndarray:
     out = f.copy()
     out[..., :3] = np.where(inside[..., None], f[..., :3], f[idx[0], idx[1], :3])
     return out
+
+
+def color_lock(frames: list) -> list:
+    """Wan drifts the whole palette over long runs (12-02: the idle loop went grey, free-run walks went
+    dark brown). Frame 0 is the reviewed keyframe: give every frame the same per-channel mean and spread
+    inside the figure. Pure global gain/offset per frame, so shading and expressions are untouched."""
+    def stats(f):
+        m = f[..., 3] > 230
+        px = f[..., :3][m].astype(np.float32)
+        return px.mean(0), px.std(0) + 1e-3
+    m0, s0 = stats(frames[0])
+    out = []
+    for f in frames:
+        m, s = stats(f)
+        g = np.clip(s0 / s, 0.8, 1.25)
+        rgb = (f[..., :3].astype(np.float32) - m) * g + m0
+        o = f.copy()
+        o[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        out.append(o)
+    return out
