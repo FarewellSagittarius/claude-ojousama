@@ -151,6 +151,15 @@ def post(kind, name, files, meta, x0, end_dx, is_loop):
     (d / "rgba_loop").mkdir(parents=True)
     mat = C.matte_frames([derive.COMFY / "output" / f for f in sorted(files)], bg=C.BG, tag=f"w_{name}_{int(time.time())}")
     raw = [np.asarray(Image.fromarray(f, "RGBA").resize((WW, WH), Image.LANCZOS)) for f in mat]
+    # a free-run walk can carry her out of the canvas: stop at the first frame where she isn't whole
+    # (an empty frame crashed torso_track and cost a whole hour-long take twice on 12-02 night)
+    full = (raw[0][..., 3] > 128).sum()
+    for i, f in enumerate(raw):
+        al = f[..., 3] > 128
+        if al.sum() < 0.85 * full or al[:, :3].any() or al[:, -3:].any():
+            print(f"  {name}: figure leaves the canvas at frame {i}, keeping {i}", flush=True)
+            raw = raw[:i]
+            break
     track = torso_track(raw)
     if is_loop == "free":
         j, err = find_loop(raw, track)
