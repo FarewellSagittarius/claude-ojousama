@@ -531,6 +531,30 @@ if (pet.probe === 'acts') {
   const cov = () => { const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let s = 0; for (let i = 3; i < d.length; i += 4) s += d[i];
     console.log('COV ' + now_().toFixed(3) + ' ' + P.state + ':' + P.anim.kind + ' ' + (s / 255 | 0) + ' cx=' + P.cx + ' fx=' + figureX().toFixed(1)); requestAnimationFrame(cov); };
   requestAnimationFrame(cov);
+} else if (pet.probe.startsWith('lum')) {
+  // brightness of what is actually on screen, every frame: catches dips at hand-overs that the clip files don't have
+  // CLAUDE_PET_PROBE=lum (every act once) or lum:think,idle,talk,idle (state switches, non-urgent, 7 s apart)
+  P.auto = false; let n = 0;
+  const seq = pet.probe.includes(':') ? pet.probe.split(':')[1].split(',') : null;
+  const W709 = [0.2126, 0.7152, 0.0722];
+  const lum = () => {
+    const d = ctx.getImageData(0, 0, cv.width, cv.height).data; let s = 0, a = 0, c = 0, hs = 0, hc = 0;
+    for (let i = 0; i < d.length; i += 16) {
+      const al = d[i + 3], r = d[i], g = d[i + 1], b = d[i + 2];
+      if (al > 230) {
+        const y = r * W709[0] + g * W709[1] + b * W709[2]; s += y; c++;
+        if (r > g && g > b && r > 150 && g - b > 25 && (r - b) / r > 0.55) { hs += y; hc++; }   // her hair: same material in every pose
+      }
+      a += al;
+    }
+    console.log('LUM ' + now_().toFixed(3) + ' ' + P.state + ':' + P.anim.kind + ':' + (P.anim.name || P.anim.key || '') +
+      ' t=' + (P.anim.v ? P.anim.v.currentTime.toFixed(3) : '-') + ' Y=' + (c ? (s / c).toFixed(2) : 'nan') + ' A=' + (a / (d.length / 16) | 0) +
+      ' fade=' + P.fade.toFixed(2) + ' HY=' + (hc ? (hs / hc).toFixed(2) : 'nan'));
+    requestAnimationFrame(lum);
+  };
+  requestAnimationFrame(lum);
+  if (seq) setInterval(() => { if (n < seq.length) { console.log('SWITCH ' + seq[n]); request(seq[n++]); } }, 7000);
+  else setInterval(() => { if (!P.pending && P.state === 'idle' && P.anim.kind === 'loop' && n < ACTS.length) { console.log('ACT ' + ACTS[n]); playAct(ACTS[n++]); } }, 9000);
 } else if (pet.probe === 'stroll') {
   // stroll test: walk out and back three times, log where she stands vs home
   P.auto = false; let n = 0;

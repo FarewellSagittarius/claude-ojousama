@@ -27,4 +27,5 @@ for c in sys.argv[1:]:
         v = np.array([r[k] for r in rs]); line += f"  {k} {v.mean():6.1f} [{v.min():6.1f}..{v.max():6.1f}] maxstep {np.abs(np.diff(v)).max():4.2f}"
     print(line)
     if len(sys.argv) <= 4:
-        print("   head:", " ".join(f"{r['head']:.0f}" for r in rs))
+        for k in ("head", "body", "all"):
+            print(f"   {k}:", " ".join(f"{r[k]:.1f}" for r in rs))

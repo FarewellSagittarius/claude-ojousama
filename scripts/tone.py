@@ -26,7 +26,7 @@ TARGET = np.array([220., 116., 68.])   # median hair colour across the states (1
 W = np.array([.2126, .7152, .0722])
 TY = float(TARGET @ W)                 # 134.6: hair luminance every clip is brought to (brightness only;
                                        # per-channel gains from the hair tinted the white dress pink/yellow)
-SMOOTH = 17
+SMOOTH = 3                             # transitions snap onto the end keyframe in the last ~4 frames: follow it
 
 
 def decode(p):
@@ -85,8 +85,21 @@ def hair_med(frames):
     return np.median(np.stack(hs), 0)
 
 
+def flatten(fr):
+    """Loops: the older ones are ~10 Y darker for ~1 s around the seam (frame 0 is the keyframe, Wan brightens
+    away from it, the seam eases back) -> 'dark for a moment, then bright again' at every wrap (user 12-02).
+    Lock the slow per-channel drift of the figure's mean to the loop's median; circular smoothing keeps the
+    seam continuous and leaves fast changes (mouth, blinks, gestures) alone."""
+    ms = np.stack([f[..., :3][f[..., 3] > 230].astype(np.float32).mean(0) for f in fr])
+    n = len(ms); k = 3; pad = 1          # the seam dip recovers within ~8 frames: wider windows under-correct it
+    ext = np.concatenate([ms[-pad:], ms, ms[:pad]])
+    sm = np.stack([np.convolve(ext[:, c], np.ones(k) / k, "valid") for c in range(3)], 1)
+    g = np.clip(np.median(ms, 0) / sm, 0.85, 1.18)
+    return apply(fr, g, [np.zeros(3)] * n)
+
+
 def tone_loop(rel, fps):
-    fr = decode(originals(rel))
+    fr = flatten(decode(originals(rel)))
     before = hair_med(fr)
     g = np.full(3, np.clip(TY / (before @ W), 0.85, 1.18))
     n = len(fr)
@@ -144,6 +157,7 @@ def main():
         return
     sel = lambda name: not want or name in want
     for s in loops:
+        if "--clips" in sys.argv: break      # transitions/acts only (loops already toned)
         if sel(s): tone_loop(f"{s}.webm", cj[s].get("fps", 16))
     cache = {}
     def lp(s):
