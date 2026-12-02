@@ -24,6 +24,15 @@
   #bubble.say { min-width: 0; font-size: 13.5px; padding: 8px 13px; }
   #bubble.say .t { display: none; }
   #bubble.wait .t { color: #3f6fa8; }
+  #bubble .act { display: none; gap: 8px; margin-top: 7px; }
+  #bubble.appr .act { display: flex; }
+  #bubble.appr { cursor: default; }
+  #bubble .act button { flex: 1; font: 700 12.5px/1 "Microsoft YaHei UI", "Segoe UI", sans-serif; padding: 6px 0; border-radius: 8px;
+    cursor: pointer; border: 1.5px solid; }
+  #bubble .act .ok { background: #e8833a; border-color: #e8833a; color: #fff; }
+  #bubble .act .ok:hover { background: #d2691e; border-color: #d2691e; }
+  #bubble .act .no { background: #fffdf9; border-color: #d9cfc6; color: #6b5a50; }
+  #bubble .act .no:hover { background: #f3ede7; }
   #bubble.ask.urgent { animation: shake 0.5s ease-in-out 3, pulse 1.2s ease-in-out infinite; }
   @keyframes shake { 0%, 100% { margin-left: 0; } 25% { margin-left: -5px; } 75% { margin-left: 5px; } }
   @keyframes pulse { 0%, 100% { box-shadow: 0 3px 12px rgba(232, 131, 58, 0.25); } 50% { box-shadow: 0 0 0 5px rgba(232, 131, 58, 0.35); } }
@@ -31,7 +40,8 @@
 </head>
 <body>
 <canvas id="c" width="320" height="330"></canvas>
-<div id="bubble"><div class="t"></div><div class="d"></div></div>
+<div id="bubble"><div class="t"></div><div class="d"></div>
+  <div class="act"><button class="ok" data-d="allow">批准</button><button class="no" data-d="deny">拒绝</button></div></div>
 <script src="pet.js"></script>
 <script src="claude.js"></script>
 </body>

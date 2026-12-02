@@ -1,0 +1,203 @@
+﻿diff --git a/platformio.ini b/platformio.ini
+index 74ce03e..0614918 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -25,7 +25,7 @@ board_build.partitions = no_ota.csv
+ board_build.f_cpu = 160000000L
+ build_flags =
+     -DCORE_DEBUG_LEVEL=0
+-build_src_filter = +<*> -<tab5/> -<stackchan/> +<buddies/>
++build_src_filter = +<*> -<tab5/> -<stackchan/> -<stackchan.backup-*/> -<cardputer/> -<agentfarm_feed/> -<tab5_agentfarm/> -<roverc/> -<roverc_selftest/> +<buddies/>
+ lib_deps =
+     m5stack/M5Unified @ ^0.2.0
+     bitbank2/AnimatedGIF @ ^2.1.1
+@@ -39,13 +39,16 @@ extends = env:m5stickc-plus2
+ ; per cable+stick pairing. If you swap the stick or move to another Mac,
+ ; rerun `tools/scan_sticks.sh` (or just `ls /dev/cu.usbserial*` + esptool
+ ; chip_id) and update this line.
+-upload_port = /dev/cu.usbserial-586B0297061
+-monitor_port = /dev/cu.usbserial-586B0297061
++upload_port = COM5
++monitor_port = COM5
+ build_flags =
+     -DCORE_DEBUG_LEVEL=0
+     -DBUDDY_BRAND_PREFIX=\"Claude-\"
+     -DBUDDY_BRAND_NAME=\"Claude\"
+     -DBUDDY_DEFAULT_CHAR=\"clawd\"
++    ; Tried -DBOARD_HAS_PSRAM here (2026-12-02): psramFound()=1 but the
++    ; SPIRAM heap pool is garbage (0xbbbbbbbb) and boot panics. Freed the
++    ; Classic-BT controller memory in startBt() instead.
+ 
+ [env:m5stickc-plus2-cursor]
+ extends = env:m5stickc-plus2
+diff --git a/src/data.h b/src/data.h
+index 246b991..e679cfa 100644
+--- a/src/data.h
++++ b/src/data.h
+@@ -204,7 +204,12 @@ struct _LineBuf {
+     while (s.available()) {
+       char c = s.read();
+       if (c == '\n' || c == '\r') {
+-        if (len > 0) { buf[len]=0; if (buf[0]=='{') _applyJson(buf, out); len=0; }
++        if (len > 0) {
++          buf[len]=0;
++          if (buf[0]=='{') _applyJson(buf, out);
++          else if (buf[0]=='!') usbCommand(buf + 1);
++          len=0;
++        }
+       } else if (len < N-1) {
+         buf[len++] = c;
+       }
+diff --git a/src/main.cpp b/src/main.cpp
+index f1709ca..5880682 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -3,8 +3,13 @@
+ #include <LittleFS.h>
+ #include <esp_mac.h>   // esp_read_mac/ESP_MAC_BT 鈥?no longer transitively included
+ #include <stdarg.h>
++#include <esp_bt.h>    // controller mem release / BLE-only init in startBt()
+ #include "ble_bridge.h"
+ #include "bugc2.h"
++// USB-serial side channel for the desktop pet (claude-ojousama): lines that
++// start with '!' are commands from the pet, handled in main.cpp. Declared
++// here because data.h's line reader calls it.
++void usbCommand(const char* line);
+ #include "data.h"
+ #include "audio_capture.h"
+ #include "audio_ble.h"
+@@ -32,6 +37,22 @@ static void startBt() {
+   uint8_t mac[6] = {0};
+   esp_read_mac(mac, ESP_MAC_BT);
+   snprintf(btName, sizeof(btName), BUDDY_BRAND_PREFIX "%02X%02X", mac[4], mac[5]);
++#if !defined(BUDDY_BOARD_STICKS3)
++  // BLE-only device: hand Classic-BT controller memory back to the heap and
++  // bring the controller up in BLE mode before BLEDevice::init (whose
++  // btStart() then sees it already enabled). Arduino's default BTDM mode keeps
++  // that region reserved; with the clawd GIFs resident the internal heap fell
++  // to ~9KB and Bluedroid panicked (NULL deep-copy in btc_gatts WRITE_EVT)
++  // right after "auth ok" when Windows wrote the CCCD.
++  uint32_t h0 = ESP.getFreeHeap();
++  esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
++  esp_bt_controller_config_t btcfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
++  btcfg.mode = ESP_BT_MODE_BLE;
++  esp_err_t e1 = esp_bt_controller_init(&btcfg);
++  esp_err_t e2 = esp_bt_controller_enable(ESP_BT_MODE_BLE);
++  Serial.printf("[bt] classic released, heap %u -> %u (init=%d enable=%d)\n",
++                (unsigned)h0, (unsigned)ESP.getFreeHeap(), (int)e1, (int)e2);
++#endif
+   bleInit(btName);
+ }
+ 
+@@ -153,6 +174,51 @@ static void sendCmd(const char* json) {
+   bleWrite((const uint8_t*)json, n);
+   bleWrite((const uint8_t*)"\n", 1);
+ }
++
++// ---- desktop-pet side channel (USB serial) --------------------------------
++// Out:  "@prompt {id,tool,hint,msg}"  a permission request arrived
++//       "@clear {id}"                 that request is gone (answered anywhere)
++//       "@state {total,running,waiting,msg,ble}"  on change / every 10 s
++//       "@ack {id,decision}" / "@stale {id}"      result of a pet decision
++// In:   "!perm <id> once|deny"        answer the pending request
++//       "!ping"                       -> "@pong"
++// Decisions are queued here and committed in loop() next to the button path,
++// so stats/beeps/hearts behave exactly like a button press.
++static volatile uint8_t usbDecision = 0;   // 0 none, 1 once, 2 deny
++static char usbDecisionId[40] = "";
++
++void usbCommand(const char* line) {
++  if (strncmp(line, "perm ", 5) == 0) {
++    const char* p = line + 5;
++    const char* sp = strchr(p, ' ');
++    if (!sp) return;
++    size_t n = (size_t)(sp - p);
++    if (n == 0 || n >= sizeof(usbDecisionId)) return;
++    memcpy(usbDecisionId, p, n); usbDecisionId[n] = 0;
++    const char* d = sp + 1;
++    if (strncmp(d, "once", 4) == 0) usbDecision = 1;
++    else if (strncmp(d, "deny", 4) == 0) usbDecision = 2;
++  } else if (strncmp(line, "ping", 4) == 0) {
++    Serial.println("@pong");
++  }
++}
++
++static void petEmitPrompt(const char* id, const char* tool, const char* hint, const char* msg) {
++  JsonDocument d;
++  d["id"] = id; d["tool"] = tool; d["hint"] = hint; d["msg"] = msg;
++  Serial.print("@prompt ");
++  serializeJson(d, Serial);
++  Serial.println();
++}
++
++static void petEmitState(uint8_t total, uint8_t running, uint8_t waiting, const char* msg, bool ble) {
++  JsonDocument d;
++  d["total"] = total; d["running"] = running; d["waiting"] = waiting;
++  d["msg"] = msg; d["ble"] = ble;
++  Serial.print("@state ");
++  serializeJson(d, Serial);
++  Serial.println();
++}
+ const uint8_t INFO_PAGES = 6;
+ const uint8_t INFO_PG_BUTTONS = 1;
+ const uint8_t INFO_PG_CREDITS = 5;
+@@ -1346,10 +1412,12 @@ void loop() {
+   // BtnA: step through fake scenarios
+   // Prompt arrival: beep, reset response flag
+   if (strcmp(tama.promptId, lastPromptId) != 0) {
++    if (lastPromptId[0]) Serial.printf("@clear {\"id\":\"%s\"}\n", lastPromptId);
+     strncpy(lastPromptId, tama.promptId, sizeof(lastPromptId)-1);
+     lastPromptId[sizeof(lastPromptId)-1] = 0;
+     responseSent = false;
+     if (tama.promptId[0]) {
++      petEmitPrompt(tama.promptId, tama.promptTool, tama.promptHint, tama.msg);
+       promptArrivedMs = millis();
+       promptSelection = 0;   // default highlight = approve
+       wake();
+@@ -1365,6 +1433,46 @@ void loop() {
+ 
+   bool inPrompt = tama.promptId[0] && !responseSent;
+ 
++  // Desktop pet answered over USB serial: commit like a button press.
++  if (usbDecision) {
++    uint8_t dec = usbDecision;
++    usbDecision = 0;
++    if (inPrompt && strcmp(usbDecisionId, tama.promptId) == 0) {
++      char cmd[96];
++      snprintf(cmd, sizeof(cmd), "{\"cmd\":\"permission\",\"id\":\"%s\",\"decision\":\"%s\"}",
++               tama.promptId, dec == 1 ? "once" : "deny");
++      sendCmd(cmd);
++      responseSent = true;
++      inPrompt = false;
++      Serial.printf("@ack {\"id\":\"%s\",\"decision\":\"%s\"}\n", usbDecisionId, dec == 1 ? "once" : "deny");
++      if (dec == 1) {
++        uint32_t tookS = (millis() - promptArrivedMs) / 1000;
++        statsOnApproval(tookS);
++        beep(2400, 60);
++        if (tookS < 5) triggerOneShot(P_HEART, 2000);
++      } else {
++        statsOnDenial();
++        beep(600, 60);
++      }
++      characterInvalidate();
++    } else {
++      Serial.printf("@stale {\"id\":\"%s\"}\n", usbDecisionId);
++    }
++  }
++
++  // Session summary for the pet: on change, plus a 10 s keepalive.
++  {
++    static uint8_t pT = 255, pR = 255, pW = 255; static bool pB = false;
++    static uint32_t pAt = 0;
++    bool b = bleConnected() && bleSecure();
++    if (tama.sessionsTotal != pT || tama.sessionsRunning != pR ||
++        tama.sessionsWaiting != pW || b != pB || millis() - pAt > 10000) {
++      pT = tama.sessionsTotal; pR = tama.sessionsRunning; pW = tama.sessionsWaiting; pB = b;
++      pAt = millis();
++      petEmitState(pT, pR, pW, tama.msg, b);
++    }
++  }
++
+   // Button-press wake. Track which button woke the screen so its full
+   // press cycle (including long-press) is swallowed 鈥?you don't want
+   // BtnA-to-wake to also cycle displayMode or open the menu.

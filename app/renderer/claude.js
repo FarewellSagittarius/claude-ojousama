@@ -85,6 +85,30 @@ pet.on('claude', (e) => {
 });
 pet.on('seen', (sid) => { const s = CL.sessions.get(sid); if (s) dismiss(s); });
 
+// Permission requests she can answer for you (app/approvals.js): Claude Code hook + Claude Desktop via the
+// Hardware Buddy. The oldest one owns the bubble, with 批准 / 拒绝 buttons.
+CL.appr = [];
+const seenAppr = new Set();
+pet.on('approvals', (list) => {
+  CL.appr = Array.isArray(list) ? list : [];
+  for (const a of CL.appr) {
+    if (seenAppr.has(a.key)) continue;
+    seenAppr.add(a.key);
+    P.lastTouch = now_();
+    if (a.src === 'buddy') pet.notify({ sid: '', title: `${a.proj}：需要你确认`, body: a.detail || '' });
+  }
+  update();
+});
+function decideAppr(key, decision) {
+  const a = CL.appr.find((x) => x.key === key);
+  if (!a) return;
+  pet.decide(key, decision);
+  CL.appr = CL.appr.filter((x) => x.key !== key);
+  const s = a.sid && CL.sessions.get(a.sid);
+  if (s && s.phase === 'ask') setPhase(s, 'work', decision === 'allow' ? '批准了，继续中…' : '拒绝了');
+  update();
+}
+
 function dismiss(s) {
   if (s.phase === 'done' || s.phase === 'wait') setPhase(s, 'idle', '');
   else s.hidden = true;
@@ -99,6 +123,7 @@ function topActive() {
 const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
 let workPose = 'think', workPoseT = 0;
 function claudeState() {
+  if (CL.appr.length) return 'talk';
   const s = topActive();
   if (!s) return null;
   if (s.phase === 'ask') return 'talk';
@@ -117,6 +142,15 @@ function update() {
 }
 
 function render_() {
+  if (CL.appr.length) {
+    const a = CL.appr[0];
+    bubble.className = 'show ask appr'; bubble.dataset.sid = ''; bubble.dataset.key = a.key;
+    bT.textContent = `${a.proj} · 需要你确认` + (CL.appr.length > 1 ? `（还有 ${CL.appr.length - 1} 个）` : '');
+    bD.textContent = a.detail || '想执行一个操作';
+    if (pet.snap) setTimeout(() => pet.capture({ x: Math.max(0, P.cx - 60), y: Math.max(0, P.cy - 60), width: 440, height: 400 }, 'appr'), 700);
+    return;
+  }
+  bubble.dataset.key = '';
   let top = null, others = 0;
   for (const s of CL.sessions.values()) {
     if (s.phase === 'idle' || s.hidden) continue;
@@ -177,6 +211,11 @@ function overBubble(x, y) {
 bubble.addEventListener('mouseup', (e) => {
   if (e.button !== 0) return;
   e.stopPropagation();
+  if (bubble.dataset.key) {                       // approval bubble: only the buttons do anything
+    const d = e.target && e.target.dataset && e.target.dataset.d;
+    if (d) decideAppr(bubble.dataset.key, d);
+    return;
+  }
   const s = CL.sessions.get(bubble.dataset.sid);
   if (s) dismiss(s);
   else if (P.state === 'talk') request('idle', { urgent: true });   // she stops talking when you wave her off

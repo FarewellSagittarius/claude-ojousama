@@ -10,6 +10,7 @@ const http = require('http');
 const hooks = require('./hooks-install');
 const cowork = require('./cowork-watch');
 const { fromHook } = require('./claude-text');
+const approvals = require('./approvals');
 
 const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 let win, tray;
@@ -39,15 +40,19 @@ function createWindow() {
 // ---------- Claude Code hook endpoint (localhost only) ----------
 function startServer() {
   const srv = http.createServer((req, res) => {
-    if (req.method !== 'POST' || req.url !== '/hook') { res.writeHead(404); return res.end(); }
+    const perm = req.url === '/permission';
+    if (req.method !== 'POST' || (req.url !== '/hook' && !perm)) { res.writeHead(404); return res.end(); }
     let body = '';
     req.setEncoding('utf8');
     req.on('data', (d) => { body += d; if (body.length > 16 * 1024 * 1024) req.destroy(); });   // Write inputs can be big
     req.on('end', () => {
-      res.writeHead(204); res.end();                 // empty reply: the hook never influences Claude
-      let e; try { e = JSON.parse(body); } catch (_) { return; }
-      if (!e || typeof e.hook_event_name !== 'string') return;
-      toRenderer(fromHook(e));
+      let e; try { e = JSON.parse(body); } catch (_) { e = null; }
+      if (!perm) { res.writeHead(204); res.end(); }  // status hooks: empty reply, never influences Claude
+      if (!e || typeof e.hook_event_name !== 'string') { if (perm) { res.writeHead(204); res.end(); } return; }
+      const view = fromHook(e);
+      toRenderer(view);
+      if (perm) approvals.fromHookRequest(e, view, res);   // held open until you click 批准 / 拒绝 (or it times out)
+      else approvals.hookEvent(e);
     });
   });
   srv.on('error', (err) => console.error('hook server:', err.message));
@@ -79,6 +84,8 @@ app.whenReady().then(() => {
   createWindow();
   startServer();
   setCowork(true);
+  approvals.init((ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); });
+  win.webContents.on('did-finish-load', () => win.webContents.send('approvals', approvals.list()));
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'sprites', 'idle', 'open.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('Claude 大小姐');
@@ -86,9 +93,17 @@ app.whenReady().then(() => {
   tray.on('right-click', () => tray.setContextMenu(buildMenu()));
 });
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => approvals.stop());
+ipcMain.on('decide', (_e, key, decision) => approvals.decide(key, decision));
 
 const STATES = [['idle', '待机'], ['walk', '散步'], ['think', '看书'], ['talk', '说话'], ['happy', '开心'],
   ['shy', '害羞'], ['pout', '鼓腮'], ['sad', '委屈'], ['sleep', '睡觉']];
+function buddyLabel() {
+  const b = approvals.buddy();
+  if (!b.connected) return 'Hardware Buddy：未连接（USB）';
+  const s = b.sessions;
+  return `Hardware Buddy：${b.dev}` + (s ? `，Desktop ${s.total} 个会话` + (s.ble ? '' : '（蓝牙未连）') : '');
+}
 function buildMenu() {
   const on = hooks.status();
   return Menu.buildFromTemplate([
@@ -101,6 +116,8 @@ function buildMenu() {
     on ? { label: '断开 Claude Code 联动', click: () => { hooks.uninstall(); tray.setContextMenu(buildMenu()); } }
        : { label: '连接 Claude Code（写入 ~/.claude/settings.json）', click: () => { hooks.install(); tray.setContextMenu(buildMenu()); } },
     { label: `Cowork 本地会话：读日志（${coworkW ? coworkW.count() : 0} 个会话）`, type: 'checkbox', checked: opts.cowork, click: (m) => setCowork(m.checked) },
+    { label: '在气泡里批准 / 拒绝', type: 'checkbox', checked: approvals.enabled, click: (m) => approvals.setEnabled(m.checked) },
+    { label: buddyLabel(), enabled: false },
     { label: '需要确认/完成时弹系统通知', type: 'checkbox', checked: opts.notify, click: (m) => { opts.notify = m.checked; } },
     { type: 'separator' },
     { label: '退出', click: () => app.quit() },

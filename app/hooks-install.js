@@ -10,6 +10,10 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 const URL = `http://127.0.0.1:${PORT}/hook`;
+// PermissionRequest goes to /permission and may wait for your click on her bubble (approvals.js holds it
+// up to 110 s, then answers "no opinion" so Claude Code shows its own dialog).
+const PERM_URL = `http://127.0.0.1:${PORT}/permission`;
+const PERM_TIMEOUT = 120;
 const EVENTS = ['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
   'PermissionRequest', 'Notification', 'Stop', 'StopFailure'];
 
@@ -26,7 +30,7 @@ function write(s) {
   fs.writeFileSync(tmp, JSON.stringify(s, null, 2) + '\n', 'utf8');
   fs.renameSync(tmp, SETTINGS);
 }
-const ours = (h) => h && ((h.type === 'http' && typeof h.url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/hook$/.test(h.url)) ||
+const ours = (h) => h && ((h.type === 'http' && typeof h.url === 'string' && /^http:\/\/127\.0\.0\.1:\d+\/(hook|permission)$/.test(h.url)) ||
   (typeof h.command === 'string' && h.command.replace(/\\/g, '/').includes('claude-pet/app/hook.js')));
 
 function strip(s) {
@@ -45,7 +49,9 @@ function install() {
   s.hooks = s.hooks || {};
   for (const ev of EVENTS) {
     s.hooks[ev] = s.hooks[ev] || [];
-    s.hooks[ev].push({ matcher: '', hooks: [{ type: 'http', url: URL, timeout: 3 }] });
+    s.hooks[ev].push({ matcher: '', hooks: [ev === 'PermissionRequest'
+      ? { type: 'http', url: PERM_URL, timeout: PERM_TIMEOUT }
+      : { type: 'http', url: URL, timeout: 3 }] });
   }
   write(s);
 }
@@ -53,7 +59,8 @@ function uninstall() { write(strip(read())); }
 function status() {
   try {
     const s = read();
-    return EVENTS.every((ev) => (s.hooks?.[ev] || []).some((g) => (g.hooks || []).some((h) => ours(h) && h.type === 'http')));
+    return EVENTS.every((ev) => (s.hooks?.[ev] || []).some((g) => (g.hooks || []).some((h) => ours(h) && h.type === 'http' &&
+      (ev !== 'PermissionRequest' || h.url.endsWith('/permission')))));
   } catch (_) { return false; }
 }
 

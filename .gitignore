@@ -26,3 +26,6 @@ desktop.ini
 .vscode/
 
 node_modules/
+
+# machine-local pet settings (python path for the Hardware Buddy bridge)
+app/local.json
