@@ -90,12 +90,14 @@ def flatten(fr):
     away from it, the seam eases back) -> 'dark for a moment, then bright again' at every wrap (user 12-02).
     Lock the slow per-channel drift of the figure's mean to the loop's median; circular smoothing keeps the
     seam continuous and leaves fast changes (mouth, blinks, gestures) alone."""
-    ms = np.stack([f[..., :3][f[..., 3] > 230].astype(np.float32).mean(0) for f in fr])
-    n = len(ms); k = 3; pad = 1          # the seam dip recovers within ~8 frames: wider windows under-correct it
-    ext = np.concatenate([ms[-pad:], ms, ms[:pad]])
-    sm = np.stack([np.convolve(ext[:, c], np.ones(k) / k, "valid") for c in range(3)], 1)
-    g = np.clip(np.median(ms, 0) / sm, 0.85, 1.18)
-    return apply(fr, g, [np.zeros(3)] * n)
+    # measured on the hair only, brightness only: the whole-figure mean jumps when she blinks or opens her mouth,
+    # and locking that dimmed the whole frame on every blink (user 12-02: 'you can see it in the hair')
+    hs = [hair(f) for f in fr]; ok = np.median(np.stack([h for h in hs if h is not None]), 0)
+    ys = np.array([(h if h is not None else ok) @ W for h in hs])
+    n = len(ys); pad = 1                 # the seam dip recovers within ~8 frames: wider windows under-correct it
+    sm = np.convolve(np.concatenate([ys[-pad:], ys, ys[:pad]]), np.ones(3) / 3, "valid")
+    g = np.clip(np.median(ys) / sm, 0.85, 1.18)
+    return apply(fr, np.repeat(g[:, None], 3, 1), [np.zeros(3)] * n)
 
 
 def tone_loop(rel, fps):

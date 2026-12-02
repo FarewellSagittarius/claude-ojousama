@@ -38,6 +38,7 @@
 - **每次装进新的循环、过渡或 act 之后都要跑 `python scripts/tone.py`**：循环整体乘一个亮度系数；过渡和 act_* 先去掉片段内部的漂移，再把首尾对齐到相邻循环，中间平滑过渡。它总是从 `outputs/relight_bak/` 或 `outputs/tone_bak/` 的原始文件出发，可以反复跑。新片段第一次跑时会自动备份原始文件。（`relight.py` 是早一版，只对齐首尾，已被 tone.py 取代。）
   - 检查：`scripts/qa/lum_audit.py idle think ...`，衔接处差值应在 ±0.7 以内，循环内部起伏不超过约 1.5。
 - **循环接缝处变暗**（12-02 用户第三次指出「动作结束后会暗一小会儿又亮起来」）：旧循环在每次重新开始前后约 1 秒比其它部分暗约 10，因为第 0 帧是关键帧，Wan 生成时越离开它越亮，接缝又缓回第 0 帧。`scripts/qa/lum_regions.py talk` 逐帧看 all 一行，开头和结尾不能明显低于中间。tone.py 会把它拉平。
+- **站着不动时的明暗**（12-02 用户第四次：「看头发就能看出来」）：生成时的 `color_lock` 和按整体均值做的拉平，都会在眨眼、张嘴时把整帧调暗（闭眼后整体均值变了，它以为是亮度漂移）。所以拉平只能看头发亮度、只调亮度。检查：`scripts/qa/hair_series.py assets/clips/idle.webm`，头发中位亮度起伏不超过约 2，不能跟着眨眼出现下凹；屏幕实测 `CLAUDE_PET_PROBE=lum:idle` 站一分钟，再跑 `scripts/qa/lumstand.py console.log`，0.5 秒内的起伏应在 1 以内。
 - **最后看屏幕上的实际效果**：`CLAUDE_PET_SNAP=<dir> CLAUDE_PET_PROBE=lum:think,idle,talk,idle,...` 让桌宠按顺序切换状态，逐帧记录屏幕上头发的亮度，再用 `scripts/qa/lumact.py <dir>/console.log` 看每次切换前后 3 秒。头发亮度应在 ±3 以内，不能出现先降后升。
 
 ### 5. 循环接缝（只针对循环片段）
