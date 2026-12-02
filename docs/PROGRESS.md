@@ -39,3 +39,12 @@
 - [x] 眼睛返工：write↔idle、write→think、act_done、act_oops 出现眼皮错乱/一睁一闭，加 EYE_NEG 负面词各重生成 2 版，逐帧放大眼睛验收后全部选 v3；**教训：验收必须逐帧放大看眼睛，不能只看 8 帧缩略图**（D:\AI\eye_audit.py）
 - [ ] Agent-Musume 第三批：饭点和节日
 - [ ] 想法：happy 关键帧补上书；挥手；开机自启
+
+## 2026-12-02
+- [x] 新生成流程（灰底 + BiRefNet 抠图 + 颜色锁 + 生成时统一头身），验收流程整理成 docs/ACCEPTANCE.md
+- [x] 重做批次 retake1 验收：站立静息 idle 换成 r1（80 帧眨 3 次，旧版发梢有橄榄绿色边），看书 think 换成 r1（眨眼干净，接缝 0.92）；过渡 idle↔walk_right、idle→write 换新版；衔接处身高误差 ≤0.3 %、头宽误差 ≤2.7 %；散步探针 4/4 回到原位
+- [x] 走路 4 个候选全部退回（两版原地踏步、一版中途变成橙色剪影、一版接缝误差 13.98），保留旧版；当晚 00:30 起用固定步幅模式（world.py --match）重做（D:\AI\run_retake2.ps1，log outputs/retake2.log）
+- [x] 在气泡里批准 / 拒绝：Claude Code 走 PermissionRequest 钩子，Claude Desktop 经 M5StickC PLUS2 Hardware Buddy 的 USB 串口转发（hardware/README.md，固件补丁同时修了配对瞬间内存不足崩溃）
+- [x] QA 工具：scripts/qa/overview.py（8 帧全身总览 + 首中尾颜色）、scripts/qa/eye_zoom.py（指定帧眼睛放大）
+- [ ] 已知 P2：站立循环每次回到开头几乎都会 STALL 一帧（保留上一帧，轻微停顿），以后考虑双缓冲视频
+- [ ] 走路改用姿态控制（Wan2.2 Fun Control + SDPose）作为下一个备选

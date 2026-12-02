@@ -5,12 +5,13 @@
    320,
    610
   ],
-  "seed": 107726049223636,
+  "seed": 206140087252329,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "quality": true,
-  "mouth_closed": true
+  "mouth_closed": true,
+  "disp_baked": true
  },
  "think": {
   "scale_vs_sprite": 1.19658,
@@ -18,12 +19,13 @@
    320,
    610
   ],
-  "seed": 266641938163337,
+  "seed": 161622698822762,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "quality": true,
-  "mouth_closed": true
+  "mouth_closed": true,
+  "disp_baked": true
  },
  "talk": {
   "scale_vs_sprite": 1.22137,
