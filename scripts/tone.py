@@ -92,12 +92,34 @@ def flatten(fr):
     seam continuous and leaves fast changes (mouth, blinks, gestures) alone."""
     # measured on the hair only, brightness only: the whole-figure mean jumps when she blinks or opens her mouth,
     # and locking that dimmed the whole frame on every blink (user 12-02: 'you can see it in the hair')
-    hs = [hair(f) for f in fr]; ok = np.median(np.stack([h for h in hs if h is not None]), 0)
-    ys = np.array([(h if h is not None else ok) @ W for h in hs])
-    n = len(ys); pad = 1                 # the seam dip recovers within ~8 frames: wider windows under-correct it
-    sm = np.convolve(np.concatenate([ys[-pad:], ys, ys[:pad]]), np.ones(3) / 3, "valid")
-    g = np.clip(np.median(ys) / sm, 0.85, 1.18)
-    return apply(fr, np.repeat(g[:, None], 3, 1), [np.zeros(3)] * n)
+    # 12-03: it isn't only exposure. Mid-loop the BLACKS lift (sleep: ribbon/skirt black 16 -> 48, idle 37 -> 44)
+    # while hair and whites stay put: the blacks go milky and come back at every wrap. So: per-frame tone curve
+    # (quantile mapping of the figure's pixels, per channel) onto frame 0 = the reviewed keyframe, the curves
+    # smoothed over 3 frames circularly. Blinks/mouth are <1 % of the pixels and don't move the quantiles.
+    Q = np.linspace(0.5, 99.5, 41)
+    def quants(f):
+        m = f[..., 3] > 230
+        return np.stack([np.percentile(f[..., c][m], Q) for c in range(3)])          # 3 x 41
+    qs = np.stack([quants(f) for f in fr]); ref = qs[0]
+    qs = (np.roll(qs, 1, 0) + qs + np.roll(qs, -1, 0)) / 3
+    out = []
+    for f, q in zip(fr, qs):
+        o = f.copy(); x = f[..., :3].astype(np.float32)
+        for c in range(3):
+            xs, ys_ = np.maximum.accumulate(q[c]), ref[c]
+            xs = xs + np.arange(len(xs)) * 1e-3                                       # strictly increasing for interp
+            y = np.interp(x[..., c], np.concatenate([[0], xs, [255]]), np.concatenate([[0], ys_, [255]]))
+            o[..., c] = np.clip(y, 0, 255).astype(np.uint8)
+        out.append(o)
+    return out
+
+
+def whites(f):
+    """median luminance of the near-white dress/sleeves (low saturation, bright, opaque)"""
+    x = f.astype(np.float32); r, g, b, al = x[..., 0], x[..., 1], x[..., 2], x[..., 3]
+    mx = np.maximum(np.maximum(r, g), b); mn = np.minimum(np.minimum(r, g), b)
+    m = (al > 230) & (mx > 190) & ((mx - mn) / (mx + 1e-3) < 0.16)
+    return float(np.median((x[..., :3][m]) @ W)) if m.sum() > 800 else np.nan
 
 
 def tone_loop(rel, fps):

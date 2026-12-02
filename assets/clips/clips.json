@@ -89,17 +89,18 @@
   "mouth_closed": true
  },
  "sleep": {
-  "scale_vs_sprite": 1.34454,
+  "scale_vs_sprite": 1.3494,
   "foot": [
    320,
    610
   ],
-  "seed": 82287640644054,
+  "seed": 106511268327042,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "quality": true,
-  "mouth_closed": true
+  "mouth_closed": true,
+  "disp_baked": true
  },
  "walk_left": {
   "scale_vs_sprite": 0.86862,

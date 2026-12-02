@@ -10,11 +10,15 @@ from PIL import Image, ImageDraw
 R = Path(__file__).resolve().parents[2]
 OUT = R / "outputs/debug/overview"; OUT.mkdir(parents=True, exist_ok=True)
 TH = 300
-for src in map(Path, sys.argv[1:]):
+for arg in sys.argv[1:]:                      # file.webm or file.webm@a-b (every frame a..b, max 12)
+    path, _, rg = arg.partition("@"); src = Path(path)
     d = Path(tempfile.mkdtemp())
     subprocess.run(["ffmpeg", "-loglevel", "error", "-c:v", "libvpx-vp9", "-i", str(src), str(d / "%03d.png")], check=True)
     fr = sorted(d.glob("*.png")); n = len(fr)
-    idx = sorted({round(i * (n - 1) / 7) for i in range(8)})
+    if rg:
+        a, b = map(int, rg.split("-")); idx = list(range(a, min(b, n - 1) + 1))[:12]
+    else:
+        idx = sorted({round(i * (n - 1) / 7) for i in range(8)})
     tiles, cols = [], {}
     for i in idx:
         im = Image.open(fr[i]).convert("RGBA")
@@ -35,4 +39,4 @@ for src in map(Path, sys.argv[1:]):
     x = 0
     for t in tiles: sheet.paste(t, (x, 20)); x += t.width + 4
     ImageDraw.Draw(sheet).text((4, 4), f"{src.stem}  n={n}  rgb " + "  ".join(f"f{k}:{v}" for k, v in cols.items()), fill=(255, 255, 255))
-    sheet.save(OUT / f"{src.stem}.png"); print(src.stem, n, {k: list(v) if v is not None else None for k, v in cols.items()})
+    sheet.save(OUT / f"{src.stem}{'_' + rg if rg else ''}.png"); print(src.stem, n, {k: list(v) if v is not None else None for k, v in cols.items()})

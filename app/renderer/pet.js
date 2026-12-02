@@ -38,6 +38,9 @@ function video(rel, loop) {
   v.requestVideoFrameCallback(onFrame);
   return v;
 }
+// loop restarts as seen by the canvas: drawImage can already get the restarted frame 0 before the frame
+// callback has counted the wrap, which drew her one stride back for a frame (12-03, 2-cycle strolls)
+function wrapsOf(v) { return v.wraps + (v.ready && v.loop && v.currentTime + 0.2 < v.mt ? 1 : 0); }
 // normalise metadata: old in-place clips become "world" clips with no travel
 function norm(m) {
   if (!m) return m;
@@ -305,7 +308,15 @@ function step(now, dt) {
   if (a.kind === 'trans' && a.v.ended) {
     P.anchorX += a.m.end_dx * kOf(a.m);            // the end keyframe sits end_dx further on
     if (P.plan.length) playNextTrans(now);
-    else { const t = P.target || { st: P.state }; if (t.dir) P.dir = t.dir; enterState(t.st, now); }
+    else {
+      const t = P.target || { st: P.state }; if (t.dir) P.dir = t.dir;
+      // the target may have changed while this clip played (e.g. asked to stand up during idle->sleep):
+      // route from where this clip actually ends, else she would pop from its end pose into the target loop
+      const endK = /^idle__act_/.test(a.name) ? 'idle' : a.name.split('__')[1];
+      const path = endK ? route(endK, vkey(t.st, t.dir ?? P.dir)) : null;
+      if (path && path.length) { if (pet.snap) console.log('REROUTE ' + endK + ' -> ' + t.st); P.plan = path.slice(); P.target = t; playNextTrans(now); }
+      else enterState(t.st, now);
+    }
     return;
   }
   if (a.kind === 'loop' && P.pending && a.v.wraps > (P.pendingW ?? a.v.wraps)) { const f = P.pending; P.pending = null; f(); return; }
@@ -406,7 +417,7 @@ function drawSprite(g, source, alpha, now) {
 // a clip frame in screen space: clip pixel u -> anchorX + (u - foot0x + wraps*end_dx)*k
 function drawClip(g, a) {
   const m = a.m, k = kOf(m) * dispOf(a);
-  const originX = P.anchorX + (a.v.wraps * m.end_dx - m.foot0[0]) * k;
+  const originX = P.anchorX + (wrapsOf(a.v) * m.end_dx - m.foot0[0]) * k;
   const originY = groundY() - m.foot0[1] * k;
   g.save();
   // landing squash around the feet (in canvas coordinates)
@@ -560,7 +571,15 @@ if (pet.probe === 'acts') {
   P.auto = false; let n = 0;
   P.anchorX = P.homeX = Math.round(SW() / 2);
   setInterval(() => console.log('POS ' + now_().toFixed(2) + ' ' + P.state + ':' + P.anim.kind + ' fx=' + figureX().toFixed(1) + ' home=' + P.homeX + ' phase=' + (P.stroll ? P.stroll.phase : '-')), 250);
-  setInterval(() => { if (!P.stroll && P.state === 'idle' && P.anim.kind === 'loop' && n < 4) { n++; startStroll(false); console.log('STROLL ' + n + ' dir=' + P.stroll.dir + ' cycles=' + P.stroll.cycles); } }, 1000);
+  setInterval(() => { if (!P.stroll && P.state === 'idle' && P.anim.kind === 'loop' && n < 4) { n++; startStroll(false); if (n % 2 === 0) P.stroll.cycles = 2; console.log('STROLL ' + n + ' dir=' + P.stroll.dir + ' cycles=' + P.stroll.cycles); } }, 1000);
+  // where the figure really is on screen, every rendered frame (centre of the opaque columns): catches one-frame teleports
+  const fig = () => {
+    const d = ctx.getImageData(0, 0, cv.width, cv.height).data, w = cv.width; let x0 = -1, x1 = -1;
+    for (let x = 0; x < w; x += 2) { let on = false; for (let y = 0; y < cv.height; y += 6) if (d[(y * w + x) * 4 + 3] > 128) { on = true; break; } if (on) { if (x0 < 0) x0 = x; x1 = x; } }
+    if (x0 >= 0) console.log('FIG ' + now_().toFixed(3) + ' ' + P.state + ':' + P.anim.kind + ' x=' + (P.cx + (x0 + x1) / 2 / DPR).toFixed(1) + ' w=' + (P.anim.v ? P.anim.v.wraps : '-') + ' t=' + (P.anim.v ? P.anim.v.currentTime.toFixed(3) : '-'));
+    requestAnimationFrame(fig);
+  };
+  requestAnimationFrame(fig);
 } else if (pet.probe) {
   const seq = pet.probe.split(','); let k = 0;
   P.auto = false;
