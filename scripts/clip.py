@@ -355,6 +355,10 @@ def place_common(state: str, s0: float) -> Image.Image:
     return cv.convert("RGB")
 
 
+# 12-03: half-closed flutters in transitions read as 似眨非眨 (user). A 2 s move needs no blink at all.
+TRANS_EYES = " Her eyes stay open the whole time; she does not blink."
+
+
 def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
     ib = _bbox(Image.open(FR / "idle" / "open.png"))
     s0 = FIG_H / (ib[3] - ib[1])
@@ -362,7 +366,7 @@ def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
         place_common(st, s0).save(derive.COMFY / "input" / "claude" / f"_trans_{tag}.png")
     name = f"{a}__{b}"
     prompt = ("The same cute chibi anime girl with long orange hair moves smoothly and naturally from the first pose "
-              "to the last pose: " + TRANS[f"{a}:{b}"] + STATIC)
+              "to the last pose: " + TRANS[f"{a}:{b}"] + TRANS_EYES + STATIC)
     files = derive.run(graph("_trans_A", prompt, TFRAMES, seed, f"claude-ojousama/trans/{name}/f", quality, end="_trans_B",
                              closed=mouth_closed(a, b), neg_extra=EYE_NEG))
     return post_transition(a, b, files, {"scale_vs_sprite": round(2 * s0, 5), "seed": seed, "quality": quality,
