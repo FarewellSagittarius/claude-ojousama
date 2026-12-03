@@ -84,10 +84,13 @@
    320,
    610
   ],
-  "seed": 146135042054639,
+  "seed": 188153239476923,
   "fps": 16,
   "frames": 80,
-  "size": 640
+  "size": 640,
+  "disp_baked": true,
+  "quality": true,
+  "mouth_closed": false
  },
  "shy": {
   "scale_vs_sprite": 1.2056,
