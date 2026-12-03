@@ -57,6 +57,8 @@ def smooth(g):
 
 
 def originals(rel):
+    bs = R / "outputs" / "blink_src" / rel          # scripts/blinks.py: same frames, natural blink rate
+    if bs.exists(): return bs
     rb = RBAK / rel.replace("/", "__")
     if rb.exists(): return rb
     tb = BAK / rel.replace("/", "__")
@@ -119,6 +121,13 @@ def flatten(fr):
     # figure step 2.6 Y frame to frame (tried 12-03, worse than the single-frame hair dip it removed)
     sm = np.convolve(np.concatenate([ys[-1:], ys, ys[:1]]), np.ones(3) / 3, "valid")
     g = np.clip(np.median(ys) / sm, 0.9, 1.1)
+    # single-frame outliers: frame 0 (the keyframe image itself) sits ~4 Y brighter in the hair than the Wan
+    # frames next to it -> one-frame flash at every loop start (12-03, talk/think). Pull such frames (and
+    # only those, > 1.5 Y off their neighbours' median) onto that median.
+    nb = np.median(np.stack([np.roll(ys, 1), ys, np.roll(ys, -1)]), 0)
+    nb2 = (np.roll(ys, 1) + np.roll(ys, -1)) / 2
+    out_ = np.abs(ys - nb2) > 1.5
+    g = np.where(out_, np.clip(np.median(ys) / sm * (nb2 / ys), 0.9, 1.1), g)
     return apply(out, np.repeat(g[:, None], 3, 1), [np.zeros(3)] * len(out))
 
 
@@ -158,6 +167,8 @@ def tone_clip(rel, fps, before, after):
     y = np.stack([h if h is not None else ok for h in hs]) @ W
     G = smooth(np.repeat(np.clip(TY / y, 0.85, 1.18)[:, None], 3, 1))
     mid = apply(fr, G, [np.zeros(3)] * n)
+    return tone_clip_curves(rel, fps, before, after, fr, mid)   # 12-03; the gain/offset match below is kept
+                                                                 # for reference only (left hair/body off by ~4 Y)
     g0, b0 = xform(mid[0], before) if before is not None else (np.ones(3), np.zeros(3))
     g1, b1 = xform(mid[-1], after) if after is not None else (np.ones(3), np.zeros(3))
     w = np.array([(t * t * (3 - 2 * t)) for t in np.linspace(0, 1, n)])[:, None]
@@ -167,9 +178,65 @@ def tone_clip(rel, fps, before, after):
         if it == 0:                                     # VP9 round-trip bias at the ends
             if before is not None: b0 = b0 + (body(before)[0] - body(out[0])[0])
             if after is not None: b1 = b1 + (body(after)[0] - body(out[-1])[0])
+    # then the hair: matching the body band left the hair up to 4 Y off at the hand-over (12-03 on screen:
+    # entering think/talk/idle dipped ~3 Y for a moment, then brightened). Brightness ramp on top, twice
+    # (second pass removes the VP9 bias).
+    hyf = lambda f: float(hair(f) @ W) if hair(f) is not None else None
+    H = np.ones((n, 1))
+    for it in range(2):
+        h0 = hyf(before) / hyf(out[0]) if before is not None and hyf(out[0]) else 1.0
+        h1 = hyf(after) / hyf(out[-1]) if after is not None and hyf(out[-1]) else 1.0
+        if abs(h0 - 1) < 0.002 and abs(h1 - 1) < 0.002: break
+        H = H * (h0 + (h1 - h0) * w)
+        out = encode(apply(fr, Gs * H, Bs * H), fps, A / rel)
     rep = []
+    if before is not None and hyf(out[0]): rep.append(f"hair start {hyf(out[0]) - hyf(before):+5.2f}")
+    if after is not None and hyf(out[-1]): rep.append(f"hair end {hyf(out[-1]) - hyf(after):+5.2f}")
     if before is not None: rep.append(f"start {lum(fr[0]) - lum(before):+6.2f} -> {lum(out[0]) - lum(before):+5.2f}")
     if after is not None: rep.append(f"end {lum(fr[-1]) - lum(after):+6.2f} -> {lum(out[-1]) - lum(after):+5.2f}")
+    hy = np.stack([h for h in (hair(f) for f in out) if h is not None]) @ W
+    print(f"{rel:32s} clip  hair Y {hy.min():5.1f}..{hy.max():5.1f}  " + "  ".join(rep), flush=True)
+
+
+QS = np.linspace(0.5, 99.5, 41)
+
+
+def lut(src, ref):
+    """per-channel tone curve (256-entry LUTs) mapping src's figure-pixel distribution onto ref's"""
+    ms, mr = src[..., 3] > 230, ref[..., 3] > 230
+    L = np.zeros((3, 256), np.float32); x = np.arange(256)
+    for c in range(3):
+        qs = np.maximum.accumulate(np.percentile(src[..., c][ms], QS)) + np.arange(len(QS)) * 1e-3
+        qr = np.percentile(ref[..., c][mr], QS)
+        L[c] = np.interp(x, np.concatenate([[0], qs, [255]]), np.concatenate([[0], qr, [255]]))
+    return L
+
+
+def tone_clip_curves(rel, fps, before, after, fr, mid):
+    """12-03: a brightness/contrast match of the body band left the hair up to 4 Y off at the hand-over
+    (on screen: entering think/talk/idle dipped ~3 Y, then brightened); matching the hair instead put the
+    body 4.7 Y off. The end frame and the loop's frame 0 are the same pose, so match their whole tone
+    curves: LUT(start) ramps into LUT(end) with a smoothstep. Second pass takes out the VP9 bias."""
+    n = len(fr); ident = np.tile(np.arange(256, dtype=np.float32), (3, 1))
+    L0 = lut(mid[0], before) if before is not None else ident
+    L1 = lut(mid[-1], after) if after is not None else ident
+    w = np.array([(t * t * (3 - 2 * t)) for t in np.linspace(0, 1, n)])
+    def render(L0, L1):
+        out = []
+        for f, wi in zip(mid, w):
+            L = (1 - wi) * L0 + wi * L1; o = f.copy()
+            for c in range(3): o[..., c] = np.clip(L[c][f[..., c]], 0, 255).astype(np.uint8)
+            out.append(o)
+        return encode(out, fps, A / rel)
+    out = render(L0, L1)
+    # VP9 round trip: compose a correction curve from what came out vs the target
+    if before is not None: L0 = np.stack([np.interp(L0[c], np.arange(256), lut(out[0], before)[c]) for c in range(3)])
+    if after is not None: L1 = np.stack([np.interp(L1[c], np.arange(256), lut(out[-1], after)[c]) for c in range(3)])
+    out = render(L0, L1)
+    hyf = lambda f: float(hair(f) @ W) if hair(f) is not None else float("nan")
+    rep = []
+    if before is not None: rep.append(f"start hair {hyf(out[0]) - hyf(before):+5.2f} body {lum(out[0]) - lum(before):+5.2f}")
+    if after is not None: rep.append(f"end hair {hyf(out[-1]) - hyf(after):+5.2f} body {lum(out[-1]) - lum(after):+5.2f}")
     hy = np.stack([h for h in (hair(f) for f in out) if h is not None]) @ W
     print(f"{rel:32s} clip  hair Y {hy.min():5.1f}..{hy.max():5.1f}  " + "  ".join(rep), flush=True)
 

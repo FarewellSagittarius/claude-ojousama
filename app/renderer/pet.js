@@ -319,9 +319,17 @@ function step(now, dt) {
     }
     return;
   }
-  if (a.kind === 'loop' && P.pending && a.v.wraps > (P.pendingW ?? a.v.wraps)) { const f = P.pending; P.pending = null; f(); return; }
+  // hand-over points: the wrap, and (blink-edited long loops, scripts/blinks.py) every keys_at time where the
+  // loop shows the keyframe pose again, so she doesn't wait up to 16 s to start an action
+  const kt = a.kind === 'loop' && a.m && a.m.keys_at;
+  const atKey = kt && P.pending && P.pendingT !== undefined && a.v.mt >= P.pendingT &&
+    kt.some((k) => k > 0 && P.pendingT < k && a.v.mt >= k);
+  if (a.kind === 'loop' && P.pending && (a.v.wraps > (P.pendingW ?? a.v.wraps) || atKey)) {
+    const f = P.pending; P.pending = null; P.pendingT = undefined; f(); return;
+  }
   if (a.kind === 'loop' && P.pending && P.pendingW === undefined) P.pendingW = a.v.wraps;
-  if (!P.pending) P.pendingW = undefined;
+  if (a.kind === 'loop' && P.pending) P.pendingT = a.v.mt;
+  if (!P.pending) { P.pendingW = undefined; P.pendingT = undefined; }
 
   // walking: turn around before the next cycle would carry her off screen (decided at the cycle wrap)
   if (P.state === 'walk' && a.kind === 'loop' && a.m.world && !P.pending && P.stroll) strollStep(a);
