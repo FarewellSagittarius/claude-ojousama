@@ -7,24 +7,11 @@
   ],
   "seed": 206140087252329,
   "fps": 16,
-  "frames": 320,
+  "frames": 80,
   "size": 640,
   "quality": true,
   "mouth_closed": true,
-  "disp_baked": true,
-  "blinks_at": [
-   3.19,
-   6.44,
-   13.19,
-   16.44
-  ],
-  "blink_edit": true,
-  "keys_at": [
-   0.0,
-   5.0,
-   10.0,
-   15.0
-  ]
+  "disp_baked": true
  },
  "think": {
   "scale_vs_sprite": 1.19658,
@@ -34,22 +21,11 @@
   ],
   "seed": 161622698822762,
   "fps": 16,
-  "frames": 320,
+  "frames": 80,
   "size": 640,
   "quality": true,
   "mouth_closed": true,
-  "disp_baked": true,
-  "blinks_at": [
-   5.12,
-   17.81
-  ],
-  "blink_edit": true,
-  "keys_at": [
-   0.0,
-   5.0,
-   10.0,
-   15.0
-  ]
+  "disp_baked": true
  },
  "talk": {
   "scale_vs_sprite": 1.22673,
@@ -59,25 +35,11 @@
   ],
   "seed": 95818997897931,
   "fps": 16,
-  "frames": 320,
+  "frames": 80,
   "size": 640,
   "disp_baked": true,
   "quality": true,
-  "mouth_closed": false,
-  "blinks_at": [
-   1.69,
-   5.44,
-   8.62,
-   11.69,
-   15.44
-  ],
-  "blink_edit": true,
-  "keys_at": [
-   0.0,
-   5.0,
-   10.0,
-   15.0
-  ]
+  "mouth_closed": false
  },
  "happy": {
   "scale_vs_sprite": 1.22942,
@@ -101,24 +63,11 @@
   ],
   "seed": 84654048663286,
   "fps": 16,
-  "frames": 320,
+  "frames": 80,
   "size": 640,
   "quality": true,
   "mouth_closed": true,
-  "disp_baked": true,
-  "blinks_at": [
-   0.31,
-   3.81,
-   10.31,
-   13.81
-  ],
-  "keys_at": [
-   0.0,
-   5.0,
-   10.0,
-   15.0
-  ],
-  "blink_edit": true
+  "disp_baked": true
  },
  "pout": {
   "scale_vs_sprite": 1.21739,

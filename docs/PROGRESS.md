@@ -57,3 +57,4 @@
 - [x] QA：face_size --curve、head_strip、screen_side、feet_strip（看脚有没有打滑）、figjump（屏幕上逐帧位置）、overview @范围
 - [ ] 走路以后改姿态控制，统一左右速度- [x] 说话（62cff23）、开心（新流程）换上；眨眼改成自然频率（scripts/blinks.py：站着 15 次/分、说话 14、看书 7，太长的眨眼不用）；过渡首尾按整条色调曲线对齐相邻循环（接上循环时不再暗一下）
 - 12-03 晚：shy 循环 d1、shy__idle d1 装入；idle__shy d1 退回（f4–12 瞳孔消失），保留旧的，明早看 d2。眨眼编辑改为贴睁眼（不再剪帧），idle/talk/think/shy 重建：每分钟 12/15/6/12 次，cutcheck 无新增跳变，屏幕实测站立头发 0.5 秒内最大摆动 0.9，切换窗口除旧 idle__shy（缓慢 4.7）外都在 ±3 内。
+- 12-03 21:30 用户否决眨眼事后编辑。idle/talk/think/shy 暂时退回未编辑原片（眨得偏多，idle 原片自带一次半眨）；改为生成时定眨眼次数（提示词变体 + blink_count.py 验收 + pet.js 每循环随机挑 take）。D:\AI\run_day4.ps1 00:30 起：idle#1/#2/#0、talk#1/#2、think#0/#1、shy#1/#2，每个最多 3 个种子，然后 pout/sad。

@@ -49,10 +49,23 @@ function norm(m) {
   return { ...m, size: [sz, sz], foot0: m.foot || [sz / 2, sz - 30], end_dx: 0, track_x: null };
 }
 const loops = {}, trans = {};
+// Resting loops can come as several takes with the same start/end keyframe ("idle", "idle~2" with variant_of
+// "idle"), generated with a set number of blinks each (12-03: blinks are chosen at generation time, never
+// edited). One is picked at random (weight) every cycle, so blinks come at natural, irregular times.
+const VAR = {};
+for (const k of Object.keys(CM)) if (CM[k].variant_of && pet.exists(`clips/${k}.webm`))
+  (VAR[CM[k].variant_of] ||= [CM[k].variant_of]).push(k);
 for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) {
   CM[k] = norm(CM[k]);
   if (k.startsWith('act_')) { trans[`idle__${k}`] = video(`clips/${k}.webm`, false); TM[`idle__${k}`] = CM[k]; }
-  else { loops[k] = video(`clips/${k}.webm`, true); CM[k].state = k; }
+  else { const b = CM[k].variant_of || k; loops[k] = video(`clips/${k}.webm`, !VAR[b]); CM[k].state = b; }
+}
+const baseOf = (k) => (CM[k] && CM[k].variant_of) || k;
+function pickVar(k) {
+  const ks = VAR[k]; if (!ks) return k;
+  let r = Math.random() * ks.reduce((s, x) => s + (CM[x].weight ?? 1), 0);
+  for (const x of ks) if ((r -= CM[x].weight ?? 1) <= 0) return x;
+  return ks[0];
 }
 const ACTS = Object.keys(CM).filter((k) => k.startsWith('act_'));
 for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }
@@ -146,8 +159,8 @@ function enterState(st, now = now_(), fadeDur = 0.06) {
   P.until = now + (st === 'idle' ? rand(40, 90) : st === 'sleep' ? 1e9 : st === 'walk' ? rand(8, 16)
     : st === 'think' ? rand(10, 18) : rand(5, 8));
   snapshot(now, fadeDur);
-  const v = loops[vkey(st)];
-  if (v) { P.anim = { kind: 'loop', key: vkey(st), v, m: CM[vkey(st)] }; startVideo(v); P.lastT = 0; }
+  const key = pickVar(vkey(st)), v = loops[key];
+  if (v) { P.anim = { kind: 'loop', key, v, m: CM[key] }; startVideo(v); P.lastT = 0; }
   else { P.anim = { kind: 'sprite' }; stopVideos(); }
 }
 
@@ -181,7 +194,7 @@ function request(st, { urgent = false, dir } = {}) {
   if (st === 'walk' && dir === undefined) dir = pickWalkDir();
   if (P.mode !== 'ground') { P.state = st; if (dir) P.dir = dir; return; }
   if (P.anim.kind === 'trans') { P.target = { st, dir }; return; }
-  const fromK = P.anim.kind === 'loop' ? P.anim.key : vkey(P.state);
+  const fromK = P.anim.kind === 'loop' ? baseOf(P.anim.key) : vkey(P.state);
   const toK = vkey(st, dir ?? P.dir);
   const path = route(fromK, toK);
   if (path && path.length === 0 && st === P.state) return;
@@ -317,6 +330,14 @@ function step(now, dt) {
       if (path && path.length) { if (pet.snap) console.log('REROUTE ' + endK + ' -> ' + t.st); P.plan = path.slice(); P.target = t; playNextTrans(now); }
       else enterState(t.st, now);
     }
+    return;
+  }
+  // a loop with variants plays each take once: at its end pick the next take (this is the wrap / hand-over point)
+  if (a.kind === 'loop' && VAR[baseOf(a.key)] && a.v.ended) {
+    if (P.pending) { const f = P.pending; P.pending = null; P.pendingT = undefined; P.pendingW = undefined; f(); return; }
+    const key = pickVar(baseOf(a.key));
+    P.anim = { kind: 'loop', key, v: loops[key], m: CM[key] }; startVideo(loops[key]);
+    if (pet.snap) console.log('CYCLE ' + key);
     return;
   }
   // hand-over points: the wrap, and (blink-edited long loops, scripts/blinks.py) every keys_at time where the

@@ -1,3 +1,5 @@
+# RETIRED 12-03: blinks are set at generation time (clip_prompts.json state#N, scripts/qa/blink_count.py),
+# not edited afterwards. Kept for reference only.
 """Natural blink rate for standing loops without regenerating anything (user 12-03: 5 s loops blinked 3x =
 36/min, about twice a person; one idle blink lasted 9 frames = 0.56 s).
 

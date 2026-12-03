@@ -416,6 +416,7 @@ def main():
     ap.add_argument("--frames", type=int, default=81)
     ap.add_argument("--seed", type=int)
     ap.add_argument("--quality", action="store_true", help="20-step full model (slow, cleaner fast motion)")
+    ap.add_argument("--prompt", help="clip_prompts.json key to use instead of the state's own (blink variants: idle#0/#1/#2)")
     ap.add_argument("--reencode", action="store_true", help="rebuild the WebM from saved frames only")
     ap.add_argument("--repost", action="store_true", help="with --reencode: redo keying/stabilising from ComfyUI output")
     a = ap.parse_args()
@@ -449,10 +450,11 @@ def main():
         img, meta = keyframe_on_green(st)
         seed = a.seed if a.seed is not None else random.randint(0, 2**48)
         t = time.time()
-        files = derive.run(graph(img, PROMPTS[st] + STATIC, a.frames, seed, f"claude-ojousama/clips/{st}/f", a.quality,
+        key = a.prompt or st                     # e.g. idle#1: same keyframe/state, a blink-count variant of the prompt
+        files = derive.run(graph(img, PROMPTS[key] + STATIC, a.frames, seed, f"claude-ojousama/clips/{st}/f", a.quality,
                                  closed=mouth_closed(st),
                                  neg_extra=EXTRA_NEG.get(st, "") + (EYE_NEG if st != "sleep" else "")))
-        meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st))
+        meta.update(seed=seed, quality=a.quality, mouth_closed=mouth_closed(st), prompt=key)
         webm = postprocess(st, files, meta)
         print(f"{st} seed={seed} {time.time()-t:.0f}s -> {webm.name} ({webm.stat().st_size//1024} KB)", flush=True)
 
