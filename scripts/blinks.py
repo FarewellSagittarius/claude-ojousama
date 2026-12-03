@@ -1,4 +1,4 @@
-﻿"""Natural blink rate for standing loops without regenerating anything (user 12-03: 5 s loops blinked 3x =
+"""Natural blink rate for standing loops without regenerating anything (user 12-03: 5 s loops blinked 3x =
 36/min, about twice a person; one idle blink lasted 9 frames = 0.56 s).
 
 People blink ~15-20/min at rest, ~20-26 talking, 4-8 reading; one blink ~0.1-0.4 s (2-4 frames at 16 fps).
@@ -74,7 +74,7 @@ def build(name, show=False):
             if not seq or seq[-1] != ("slot", runs_index(runs, i)): seq.append(("slot", runs_index(runs, i)))
             continue
         seq.append(i)
-    (lo, hi), rep = PLAN[name]
+    (lo, hi), rep = PLAN.get(name, ((3.0, 6.0), 4))       # other resting states: like idle
     usable = [k for k, (a, b) in enumerate(runs) if b - a + 1 <= MAXLEN + 2]
     # every slot occurrence across the copies; pick which ones get a blink: gaps within [lo*0.75, hi*1.25]
     # (wrap included), rate inside the plan, as irregular as possible (std of the gaps), deterministic seed
