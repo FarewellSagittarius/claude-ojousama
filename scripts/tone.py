@@ -111,7 +111,15 @@ def flatten(fr):
             y = np.interp(x[..., c], np.concatenate([[0], xs, [255]]), np.concatenate([[0], ys_, [255]]))
             o[..., c] = np.clip(y, 0, 255).astype(np.uint8)
         out.append(o)
-    return out
+    # second pass on the hair alone (brightness only): the whole-figure curve can still leave the hair 2-3 Y
+    # brighter around the seam (12-03 talk d2: f75-f1), and the hair is what the eye tracks
+    hs = [hair(f) for f in out]; ok = np.median(np.stack([h for h in hs if h is not None]), 0)
+    ys = np.array([(h if h is not None else ok) @ W for h in hs])
+    # 3-frame circular smoothing: per-frame gains followed the hair median's own noise and made the whole
+    # figure step 2.6 Y frame to frame (tried 12-03, worse than the single-frame hair dip it removed)
+    sm = np.convolve(np.concatenate([ys[-1:], ys, ys[:1]]), np.ones(3) / 3, "valid")
+    g = np.clip(np.median(ys) / sm, 0.9, 1.1)
+    return apply(out, np.repeat(g[:, None], 3, 1), [np.zeros(3)] * len(out))
 
 
 def whites(f):

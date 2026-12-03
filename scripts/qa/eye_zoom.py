@@ -23,7 +23,8 @@ for rg in ranges.split(","):
         if n > 1: al = lab == (np.argmax(np.bincount(lab.ravel())[1:]) + 1)
         ys, xs = np.nonzero(al); y0 = ys.min(); h = ys.max() - y0
         cx = int(np.median(np.nonzero(al[y0:y0 + int(h * .30)])[1]))
-        box = (cx - int(h * .13), y0 + int(h * .20), cx + int(h * .13), y0 + int(h * .31))
+        box = ((cx - int(h * .09), y0 + int(h * .27), cx + int(h * .09), y0 + int(h * .37)) if "--mouth" in sys.argv
+               else (cx - int(h * .13), y0 + int(h * .20), cx + int(h * .13), y0 + int(h * .31)))
         bg = Image.new("RGBA", im.size, (232, 234, 240, 255)); bg.alpha_composite(im)
         t = bg.convert("RGB").crop(box)
         t = t.resize((int(t.width * S), int(t.height * S)), Image.LANCZOS)
