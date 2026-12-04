@@ -42,7 +42,9 @@ def openness(f):
 
 
 def find_blinks(fr):
-    o = np.array([openness(f) for f in fr]); med = np.median(o)
+    # baseline = the larger of the clip median and the keyframe ends (eyes open by design): talk_x4 kept ^^ smile-closed eyes for
+    # f11-56, so its median was "closed" and the long closure went unseen (12-04)
+    o = np.array([openness(f) for f in fr]); med = max(float(np.median(o)), float(np.median(np.r_[o[:3], o[-3:]])))
     closed = o < 0.72 * med
     runs, i = [], 0
     while i < len(fr):
