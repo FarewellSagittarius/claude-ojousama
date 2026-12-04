@@ -331,13 +331,14 @@
    320,
    610
   ],
-  "seed": 73069176369971,
+  "seed": 271915549628217,
   "quality": true,
   "mouth_closed": true,
   "fps": 16,
   "frames": 80,
   "size": 640,
-  "disp_baked": true
+  "disp_baked": true,
+  "prompt": "write#1"
  },
  "act_done": {
   "scale_vs_sprite": 1.21607,
