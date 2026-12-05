@@ -102,7 +102,9 @@ def main():
     for name in names:
         st = STATES["states"][name]
         refs = st.get("base_refs", BASE_REFS) + st.get("extra_refs", [])
-        prompt = f"{COMMON} {st['prompt']}"
+        # edits of an existing keyframe skip COMMON: its "big head, small body" pushed the 12-01 state keyframes to
+        # bigger heads than idle (talk/happy/shy +10 %, sad +22 %), so every state had a different body size (12-05)
+        prompt = st["prompt"] if st.get("no_common") or name.endswith("_p") else f"{COMMON} {st['prompt']}"
         for _ in range(a.n):
             seed = random.randint(0, 2**48)
             t = time.time()

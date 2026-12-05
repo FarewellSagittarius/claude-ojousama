@@ -1,130 +1,172 @@
 {
-  "comfy_root": "D:/AI/ComfyUI",
-  "seeds_per_state": 4,
-  "_note": "Stage 1: run `base` with the full-size sheet refs, pick one, copy it to ComfyUI/input/claude/chibi_base.png. Stage 2: every other state uses chibi_base as image_1 so proportions and canvas stay identical.",
-  "base_refs": [
-    "chibi_base",
+ "comfy_root": "D:/AI/ComfyUI",
+ "seeds_per_state": 4,
+ "_note": "Stage 1: run `base` with the full-size sheet refs, pick one, copy it to ComfyUI/input/claude/chibi_base.png. Stage 2: every other state uses chibi_base as image_1 so proportions and canvas stay identical.",
+ "base_refs": [
+  "chibi_base",
+  "A01_三视图_正面",
+  "A02_三视图_左侧",
+  "A03_三视图_背面"
+ ],
+ "sampler": {
+  "unet": "qwen_image_2.1_int8_convrot.safetensors",
+  "clip": "qwen3vl_8b_int8_convrot.safetensors",
+  "vae": "qwen_image_2.1_vae_bf16.safetensors",
+  "steps": 25,
+  "cfg": 1.0,
+  "sampler": "euler",
+  "scheduler": "simple",
+  "ref_resolution": 1024,
+  "negative": ""
+ },
+ "common_prompt": "Draw the girl from the reference images as a cute chibi (super-deformed) desktop mascot: about 2.5 heads tall, big head, small soft body, short arms and legs, simple clean anime lineart. Keep her design exactly: face with amber drooping eyes, long orange hair, flower hair ornament with black ribbon, gold tassel earrings, white ruffled blouse with black cravat and flower brooch, short cape, black corset with gold chain at the waist, layered white/orange/black skirt with flower emblems, cream lace-up boots, same colors. Single character, full body, centered, feet visible, transparent background, output a PNG image.",
+ "states": {
+  "base": {
+   "base_refs": [
+    "A01_square",
     "A01_三视图_正面",
     "A02_三视图_左侧",
     "A03_三视图_背面"
-  ],
-  "sampler": {
-    "unet": "qwen_image_2.1_int8_convrot.safetensors",
-    "clip": "qwen3vl_8b_int8_convrot.safetensors",
-    "vae": "qwen_image_2.1_vae_bf16.safetensors",
-    "steps": 25,
-    "cfg": 1.0,
-    "sampler": "euler",
-    "scheduler": "simple",
-    "ref_resolution": 1024,
-    "negative": ""
+   ],
+   "extra_refs": [
+    "B01_表情_自然微笑"
+   ],
+   "prompt": "She stands facing the viewer in a neutral pose, arms relaxed at her sides, gentle closed-mouth smile."
   },
-  "common_prompt": "Draw the girl from the reference images as a cute chibi (super-deformed) desktop mascot: about 2.5 heads tall, big head, small soft body, short arms and legs, simple clean anime lineart. Keep her design exactly: face with amber drooping eyes, long orange hair, flower hair ornament with black ribbon, gold tassel earrings, white ruffled blouse with black cravat and flower brooch, short cape, black corset with gold chain at the waist, layered white/orange/black skirt with flower emblems, cream lace-up boots, same colors. Single character, full body, centered, feet visible, transparent background, output a PNG image.",
-  "states": {
-    "base": {
-      "base_refs": [
-        "A01_square",
-        "A01_三视图_正面",
-        "A02_三视图_左侧",
-        "A03_三视图_背面"
-      ],
-      "extra_refs": [
-        "B01_表情_自然微笑"
-      ],
-      "prompt": "She stands facing the viewer in a neutral pose, arms relaxed at her sides, gentle closed-mouth smile."
-    },
-    "idle": {
-      "prompt": "She stands relaxed, holding the leather emblem book in front of her with both hands, gentle closed-mouth smile.",
-      "extra_refs": [
-        "B01_表情_自然微笑",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "blink": {
-      "prompt": "She stands relaxed, holding the leather emblem book with both hands, eyes gently closed mid-blink, calm face.",
-      "extra_refs": [
-        "B06_表情_闭眼轻笑",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "talk": {
-      "prompt": "She is talking cheerfully, mouth open, one hand raised in a small explaining gesture, the book tucked under the other arm.",
-      "extra_refs": [
-        "B01_表情_自然微笑",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "think": {
-      "prompt": "She reads the open leather book held in both hands, serious focused expression, eyes looking down at the pages.",
-      "extra_refs": [
-        "B07_表情_认真",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "happy": {
-      "prompt": "She smiles brightly with hands clasped near her chest, slight happy lean forward.",
-      "extra_refs": [
-        "B01_表情_自然微笑"
-      ]
-    },
-    "shy": {
-      "prompt": "She blushes and looks away, hiding the lower half of her face behind the book.",
-      "extra_refs": [
-        "B04_表情_害羞",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "pout": {
-      "prompt": "She pouts with puffed cheeks, arms crossed, slightly annoyed.",
-      "extra_refs": [
-        "B05_表情_鼓腮"
-      ]
-    },
-    "sad": {
-      "prompt": "She looks aggrieved and teary, hugging the book to her chest.",
-      "extra_refs": [
-        "B08_表情_委屈",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "sleep": {
-      "prompt": "She sits on the ground with legs folded to the side, hugging the book, dozing off with eyes closed and head tilted.",
-      "extra_refs": [
-        "B06_表情_闭眼轻笑",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "drag": {
-      "prompt": "She is picked up and floating in mid-air: both feet clearly off the ground with toes pointing down, legs dangling loosely, knees slightly bent, arms spread out to the sides, surprised wide eyes and a small open mouth. No ground, no shadow.",
-      "extra_refs": [
-        "B03_表情_惊讶"
-      ]
-    },
-    "wave": {
-      "prompt": "She waves hello: one hand raised high beside her face with the palm open toward the viewer, the leather book held against her side with the other arm, cheerful open-mouth smile.",
-      "extra_refs": [
-        "B01_表情_自然微笑",
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "walk_left": {
-      "prompt": "Keep exactly the same chibi proportions as image 1: about 2.5 heads tall, big head, small body, short legs. She walks toward the left side of the image, three-quarter view with her face and body turned to the left: a short cute stride, one small boot forward and the other behind, arms swinging a little, the leather book tucked under one arm, cheerful face.",
-      "extra_refs": [
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "walk_right": {
-      "prompt": "Keep exactly the same chibi proportions as image 1: about 2.5 heads tall, big head, small body, short legs. She walks toward the right side of the image, three-quarter view with her face and body turned to the right: a short cute stride, one small boot forward and the other behind, arms swinging a little, the leather book tucked under one arm, cheerful face.",
-      "extra_refs": [
-        "D06_道具_皮面纹章书"
-      ]
-    },
-    "write": {
-      "base_refs": [
-        "_kf_think"
-      ],
-      "extra_refs": [],
-      "prompt": "Keep image 1 exactly: the same chibi girl, the same proportions, outfit, hair, flower ornament, framing and position. Change only her hands: she holds the open leather book against her other forearm and writes in it with a slender white quill pen held in the hand on the right side of the image, the pen tip touching the page. Calm, focused expression, eyes looking down at the page, mouth closed. Plain white background."
-    }
+  "idle": {
+   "prompt": "She stands relaxed, holding the leather emblem book in front of her with both hands, gentle closed-mouth smile.",
+   "extra_refs": [
+    "B01_表情_自然微笑",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "blink": {
+   "prompt": "She stands relaxed, holding the leather emblem book with both hands, eyes gently closed mid-blink, calm face.",
+   "extra_refs": [
+    "B06_表情_闭眼轻笑",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "talk": {
+   "prompt": "She is talking cheerfully, mouth open, one hand raised in a small explaining gesture, the book tucked under the other arm.",
+   "extra_refs": [
+    "B01_表情_自然微笑",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "think": {
+   "prompt": "She reads the open leather book held in both hands, serious focused expression, eyes looking down at the pages.",
+   "extra_refs": [
+    "B07_表情_认真",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "happy": {
+   "prompt": "She smiles brightly with hands clasped near her chest, slight happy lean forward.",
+   "extra_refs": [
+    "B01_表情_自然微笑"
+   ]
+  },
+  "shy": {
+   "prompt": "She blushes and looks away, hiding the lower half of her face behind the book.",
+   "extra_refs": [
+    "B04_表情_害羞",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "pout": {
+   "prompt": "She pouts with puffed cheeks, arms crossed, slightly annoyed.",
+   "extra_refs": [
+    "B05_表情_鼓腮"
+   ]
+  },
+  "sad": {
+   "prompt": "She looks aggrieved and teary, hugging the book to her chest.",
+   "extra_refs": [
+    "B08_表情_委屈",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "sleep": {
+   "prompt": "She sits on the ground with legs folded to the side, hugging the book, dozing off with eyes closed and head tilted.",
+   "extra_refs": [
+    "B06_表情_闭眼轻笑",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "drag": {
+   "prompt": "She is picked up and floating in mid-air: both feet clearly off the ground with toes pointing down, legs dangling loosely, knees slightly bent, arms spread out to the sides, surprised wide eyes and a small open mouth. No ground, no shadow.",
+   "extra_refs": [
+    "B03_表情_惊讶"
+   ]
+  },
+  "wave": {
+   "prompt": "She waves hello: one hand raised high beside her face with the palm open toward the viewer, the leather book held against her side with the other arm, cheerful open-mouth smile.",
+   "extra_refs": [
+    "B01_表情_自然微笑",
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "walk_left": {
+   "prompt": "Keep exactly the same chibi proportions as image 1: about 2.5 heads tall, big head, small body, short legs. She walks toward the left side of the image, three-quarter view with her face and body turned to the left: a short cute stride, one small boot forward and the other behind, arms swinging a little, the leather book tucked under one arm, cheerful face.",
+   "extra_refs": [
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "walk_right": {
+   "prompt": "Keep exactly the same chibi proportions as image 1: about 2.5 heads tall, big head, small body, short legs. She walks toward the right side of the image, three-quarter view with her face and body turned to the right: a short cute stride, one small boot forward and the other behind, arms swinging a little, the leather book tucked under one arm, cheerful face.",
+   "extra_refs": [
+    "D06_道具_皮面纹章书"
+   ]
+  },
+  "write": {
+   "base_refs": [
+    "_kf_think"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl, the same proportions, outfit, hair, flower ornament, framing and position. Change only her hands: she holds the open leather book against her other forearm and writes in it with a slender white quill pen held in the hand on the right side of the image, the pen tip touching the page. Calm, focused expression, eyes looking down at the page, mouth closed. Plain white background."
+  },
+  "talk_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she is talking cheerfully, mouth open, one hand raised in a small explaining gesture, the book tucked under the other arm. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "happy_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she smiles brightly with her eyes open and her hands clasped near her chest, the book held against her side. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "shy_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she blushes and glances to the side, holding the book up so it hides the lower half of her face. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "pout_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she pouts with puffed cheeks and her arms crossed, slightly annoyed, the book tucked under one arm. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "sad_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she looks aggrieved and teary-eyed, hugging the book to her chest. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "write_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose: calm and focused, she holds the open leather book against her forearm and writes in it with a slender white quill pen, eyes on the page. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
   }
+ }
 }

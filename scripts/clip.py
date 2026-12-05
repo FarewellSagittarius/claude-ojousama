@@ -43,7 +43,7 @@ GS = GEN / 640
 # placed this much smaller in its clips (about the feet), so a transition goes between equal-sized heads
 # and Wan has no size change to invent. Clips made this way carry "disp_baked" and the app does not
 # rescale them again (DISP in pet.js is only for the older clips).
-KF_SCALE = {"talk": 0.93, "happy": 0.923, "shy": 0.96, "pout": 0.967, "sad": 0.874, "sleep": 0.886}
+KF_SCALE = {"sleep": 0.886}   # 12-05: state keyframes are now edits of idle (same body size and head ratio), the per-state shrink made the whole figure smaller (user)
 FPS = 16
 NEG = ("色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，"
        "丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，"
