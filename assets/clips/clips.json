@@ -50,13 +50,14 @@
    320,
    610
   ],
-  "seed": 188153239476923,
+  "seed": 268381924614015,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "disp_baked": true,
   "quality": true,
-  "mouth_closed": false
+  "mouth_closed": false,
+  "prompt": "happy#1"
  },
  "shy": {
   "scale_vs_sprite": 1.2056,
