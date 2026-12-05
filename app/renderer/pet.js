@@ -513,7 +513,7 @@ function render(now, dt) {
 let last = now_();
 function loop(ms) {
   const now = ms / 1000, dt = Math.min(0.05, now - last); last = now;
-  step(now, dt); render(now, dt);
+  if (!P.hidden) { step(now, dt); render(now, dt); }     // hidden: nothing moves, nothing decodes
   requestAnimationFrame(loop);
 }
 
@@ -559,6 +559,13 @@ window.addEventListener('contextmenu', (e) => { e.preventDefault(); pet.menu(); 
 pet.on('set-state', (st) => { P.lastTouch = now_(); P.stroll = null; if (P.mode === 'ground') request(st, { urgent: true }); });
 pet.on('auto', (on) => { P.auto = on; });
 pet.on('home', () => { if (P.mode === 'ground') { home(); enterState('idle', now_(), 0.3); } });
+// hidden: stop decoding video; shown again: pick up standing where she was (a half-played transition would pop)
+pet.on('visible', (on) => {
+  if (!on) { P.hidden = true; stopVideos(); return; }
+  if (!P.hidden) return;
+  P.hidden = false; P.stroll = null;
+  if (P.mode === 'ground') enterState(P.state === 'walk' ? 'idle' : P.state, now_(), 0.25);
+});
 
 enterState('idle', now_(), 0.4);
 requestAnimationFrame(loop);

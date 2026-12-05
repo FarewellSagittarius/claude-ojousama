@@ -15,6 +15,23 @@ const approvals = require('./approvals');
 const PORT = Number(process.env.CLAUDE_PET_PORT) || 47233;
 let win, tray;
 const opts = { notify: true, auto: true, cowork: true };
+// hide / show (12-05): tray left-click or the menu. While hidden she still comes out by herself when Claude
+// waits for an approval (the whole point of the bubble), and goes away again once it's answered.
+let hidden = false, peek = false;
+function applyVisible() {
+  if (!win || win.isDestroyed()) return;
+  const show = !hidden || peek;
+  if (show && !win.isVisible()) { win.showInactive(); win.setAlwaysOnTop(true, 'screen-saver'); }
+  if (!show && win.isVisible()) win.hide();
+  win.webContents.send('visible', show);
+  if (process.env.CLAUDE_PET_SNAP) require('fs').appendFileSync(path.join(process.env.CLAUDE_PET_SNAP, 'visible.log'),
+    `${new Date().toISOString()} hidden=${hidden} peek=${peek} visible=${win.isVisible()}\n`);
+}
+function setHidden(h) {
+  hidden = h; peek = false;
+  applyVisible();
+  if (tray) { tray.setToolTip(hidden ? 'Claude 大小姐（已隐藏，点一下显示）' : 'Claude 大小姐'); tray.setContextMenu(buildMenu()); }
+}
 let coworkW = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -84,13 +101,18 @@ app.whenReady().then(() => {
   createWindow();
   startServer();
   setCowork(true);
-  approvals.init((ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); });
+  approvals.init((ch, data) => {
+    if (ch === 'approvals') { const want = hidden && data.length > 0; if (want !== peek) { peek = want; applyVisible(); } }
+    if (win && !win.isDestroyed()) win.webContents.send(ch, data);
+  });
   win.webContents.on('did-finish-load', () => win.webContents.send('approvals', approvals.list()));
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'sprites', 'idle', 'open.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('Claude 大小姐');
   tray.setContextMenu(buildMenu());
   tray.on('right-click', () => tray.setContextMenu(buildMenu()));
+  tray.on('click', () => setHidden(!hidden));
+  if (process.env.CLAUDE_PET_PROBE === 'hide') setTimeout(() => setHidden(true), 3000);   // test: hide, then an approval should bring her out
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => approvals.stop());
@@ -107,6 +129,8 @@ function buddyLabel() {
 function buildMenu() {
   const on = hooks.status();
   return Menu.buildFromTemplate([
+    { label: hidden ? '显示大小姐' : '隐藏大小姐（点托盘图标也行）', click: () => setHidden(!hidden) },
+    { type: 'separator' },
     ...STATES.map(([id, label]) => ({ label, click: () => win.webContents.send('set-state', id) })),
     { type: 'separator' },
     { label: '自由活动', type: 'checkbox', checked: opts.auto, click: (m) => { opts.auto = m.checked; win.webContents.send('auto', m.checked); } },
