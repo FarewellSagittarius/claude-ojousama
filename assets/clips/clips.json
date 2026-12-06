@@ -30,12 +30,12 @@
   "prompt": "think#1"
  },
  "talk": {
-  "scale_vs_sprite": 1.22673,
+  "scale_vs_sprite": 1.21739,
   "foot": [
    320,
    610
   ],
-  "seed": 48641261566906,
+  "seed": 250390916252509,
   "fps": 16,
   "frames": 80,
   "size": 640,

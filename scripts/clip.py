@@ -225,7 +225,7 @@ def fix_boots(f: np.ndarray) -> np.ndarray:
 SEAM = 8   # frames (0.5 s) over which the loop end eases back into frame 0
 # A blink inside the seam window gets cross-faded with frame 0's open eyes -> ghosted double eyes.
 # Per state: shorter window that starts after the last blink (think blinks at raw 73-77, eyes open from 78).
-SEAM_K = {"think": 2}
+SEAM_K = {"think": 2, "talk": 2}   # talk: fast mouth -> an 8-frame (and 3-frame) seam cross-fade ghosts the mouth (12-06 talk_k1/k3)
 
 
 def seam(frames: list, k: int = SEAM) -> list:
