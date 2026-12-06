@@ -45,12 +45,12 @@
   "prompt": "talk#1"
  },
  "happy": {
-  "scale_vs_sprite": 1.22942,
+  "scale_vs_sprite": 1.21872,
   "foot": [
    320,
    610
   ],
-  "seed": 268381924614015,
+  "seed": 144311006998267,
   "fps": 16,
   "frames": 80,
   "size": 640,

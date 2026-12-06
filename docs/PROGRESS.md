@@ -71,3 +71,4 @@
 - 12-05 21:55 撅嘴换成 pout_x4（短促闭眼哼约 0.7 秒，其余睁眼斜瞪，一次干净眨眼）。21:26 电脑重启，队列/ComfyUI/桌宠已手动拉起；下一步难过（00:30 起）。
 - 12-05 22:30 用户：除待机/看书/睡觉外整个人尺寸都变了，不行。原因：12-01 的状态关键帧头比待机大 9–22%（derive 公共提示词「大头小身」），KF_SCALE 为对齐头把整个人缩小 4–13%。修正：说话/开心/害羞/鼓腮/委屈/写字的关键帧改为以待机关键帧为底图的 Qwen 编辑（高度、头宽都在待机 ±0.5% 内，scripts/kf_matte.py、qa/kf_proportions.py、qa/kf_candidates.py），KF_SCALE 只留 sleep。旧关键帧在 outputs/frames_v2_bak。这些状态的循环和过渡全部重做：D:\\AI\\run_redo4.ps1（每状态循环 3 条 + 两向过渡各 2 条，take 名 _k<n>）。
 - 12-06 13:45 说话一套（新关键帧）装好：循环 talk_k3（接缝过渡缩到 2 帧去掉嘴部重影，SEAM_K talk=2）、idle__talk_k1、talk__idle_k2。整个人大小与待机一致（交接处高度 0.998–1.000）。发现 bug：tone.py 的过渡备份名是 trans__<名>.webm，漏挪会让 tone.py 用旧过渡覆盖新的；install_take.py（副本 scripts/qa/install_take.py）现在自动挪走三种备份。
+- 12-06 17:30 开心一套（新关键帧）装好：happy_k1、idle__happy_k1、happy__idle_k1，大小与待机一致。剩写字/害羞/鼓腮/委屈（run_redo4 继续，00:30 起）。
