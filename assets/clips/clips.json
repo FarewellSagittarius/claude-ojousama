@@ -75,12 +75,12 @@
   "prompt": "shy#1"
  },
  "pout": {
-  "scale_vs_sprite": 1.21872,
+  "scale_vs_sprite": 1.21607,
   "foot": [
    320,
    610
   ],
-  "seed": 225814279663159,
+  "seed": 110948859726324,
   "fps": 16,
   "frames": 80,
   "size": 640,
@@ -90,17 +90,19 @@
   "prompt": "pout#1"
  },
  "sad": {
-  "scale_vs_sprite": 1.22673,
+  "scale_vs_sprite": 1.22004,
   "foot": [
    320,
    610
   ],
-  "seed": 197044696842500,
+  "seed": 130634453873256,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "quality": true,
-  "mouth_closed": true
+  "mouth_closed": true,
+  "disp_baked": true,
+  "prompt": "sad#1"
  },
  "sleep": {
   "scale_vs_sprite": 1.3494,
