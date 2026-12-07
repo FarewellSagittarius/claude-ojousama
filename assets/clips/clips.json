@@ -60,18 +60,19 @@
   "prompt": "happy#1"
  },
  "shy": {
-  "scale_vs_sprite": 1.2056,
+  "scale_vs_sprite": 1.21739,
   "foot": [
    320,
    610
   ],
-  "seed": 84654048663286,
+  "seed": 212537566755287,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "quality": true,
   "mouth_closed": true,
-  "disp_baked": true
+  "disp_baked": true,
+  "prompt": "shy#1"
  },
  "pout": {
   "scale_vs_sprite": 1.21872,
