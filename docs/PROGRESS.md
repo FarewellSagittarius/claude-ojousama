@@ -76,3 +76,4 @@
 - 12-08 08:15 撅嘴、难过两套（新关键帧）装好：pout_k1 + idle__pout_k1 + pout__idle_k1；sad_k3 + idle__sad_k1 + sad__idle_k1，整体尺寸与待机一致。剩写字一套（等 run_redo6 的 think__write）和 act_* 动作。
 - 12-08 09:35 写字一套（新关键帧）装好：write_k3 + idle__write_k4 + write__idle_k2 + think__write_k5 + write__think_k2。全部状态重做完成；下一步 7 个 act_*。
 - 12-08 13:50 act_* 第一轮：点赞、害羞挡脸、伸懒腰、打瞌睡（k1）装好。整理花饰、偷看先留着备选，哼重做；等 k2。
+- 12-08 14:00 整理花饰 act_flower_k2 装好（全程睁眼）。剩偷看、哼。
