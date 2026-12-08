@@ -74,3 +74,4 @@
 - 12-06 17:30 开心一套（新关键帧）装好：happy_k1、idle__happy_k1、happy__idle_k1，大小与待机一致。剩写字/害羞/鼓腮/委屈（run_redo4 继续，00:30 起）。
 - 12-07 16:35 害羞一套（新关键帧）装好：shy_k1、idle__shy_k1、shy__idle_k1，大小与待机一致。写字等 idle__write 和看书↔写字新过渡（run_redo4 尾 + run_redo5）一起装。队列改为无窗口启动（D:\\AI\\start_hidden.ps1），之前两次停都是可见命令行窗口被 ^C。
 - 12-08 08:15 撅嘴、难过两套（新关键帧）装好：pout_k1 + idle__pout_k1 + pout__idle_k1；sad_k3 + idle__sad_k1 + sad__idle_k1，整体尺寸与待机一致。剩写字一套（等 run_redo6 的 think__write）和 act_* 动作。
+- 12-08 09:35 写字一套（新关键帧）装好：write_k3 + idle__write_k4 + write__idle_k2 + think__write_k5 + write__think_k2。全部状态重做完成；下一步 7 个 act_*。
