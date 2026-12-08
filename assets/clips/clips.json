@@ -311,12 +311,14 @@
    320,
    610
   ],
-  "seed": 79379726619762,
+  "seed": 218718721835796,
   "quality": true,
   "mouth_closed": true,
   "fps": 16,
   "frames": 64,
-  "size": 640
+  "size": 640,
+  "disp_baked": true,
+  "prompt": "act_stretch#1"
  },
  "act_doze": {
   "scale_vs_sprite": 1.21607,
@@ -324,12 +326,14 @@
    320,
    610
   ],
-  "seed": 160283850102468,
+  "seed": 82718943696478,
   "quality": true,
   "mouth_closed": true,
   "fps": 16,
   "frames": 64,
-  "size": 640
+  "size": 640,
+  "disp_baked": true,
+  "prompt": "act_doze#1"
  },
  "write": {
   "scale_vs_sprite": 1.21607,
@@ -352,12 +356,14 @@
    320,
    610
   ],
-  "seed": 71752453582730,
+  "seed": 247071382543800,
   "quality": true,
   "mouth_closed": true,
   "fps": 16,
   "frames": 48,
-  "size": 640
+  "size": 640,
+  "disp_baked": true,
+  "prompt": "act_done#1"
  },
  "act_oops": {
   "scale_vs_sprite": 1.21607,
@@ -365,11 +371,13 @@
    320,
    610
   ],
-  "seed": 275361429976178,
+  "seed": 257453992100283,
   "quality": true,
   "mouth_closed": true,
   "fps": 16,
   "frames": 48,
-  "size": 640
+  "size": 640,
+  "disp_baked": true,
+  "prompt": "act_oops#1"
  }
 }
