@@ -5,7 +5,7 @@
  "idle:talk": "She tucks the book under one arm, raises her other hand in a small explaining gesture and starts talking calmly with a gentle, composed expression; only her mouth opens a little. Both eyes look straight ahead together with the pupils centred, never cross-eyed.",
  "talk:idle": "She finishes talking, lowers her hand and holds the book in front of her with both hands again, mouth softly closed, calm composed expression. Both eyes look straight ahead together with the pupils centred, never cross-eyed.",
  "idle:happy": "Her face lights up into a big happy smile, she hugs the book away and clasps her hands at her chest.",
- "happy:idle": "She calms down from her happy smile, lowers her hands and holds the book in front of her again.",
+ "happy:idle": "Her happy smile gently fades into her calm, composed resting expression; her mouth closes softly and stays closed. She lowers her hands and holds the book in front of her again, standing quietly. No grin, no teeth showing, no smirk, no wink. Both eyes look straight ahead together with the pupils centred, never cross-eyed.",
  "idle:shy": "She blushes and slowly raises the book to hide the lower half of her face, looking away shyly.",
  "shy:idle": "She slowly lowers the book from her face, still a little pink, and holds it in front of her with a gentle smile.",
  "idle:pout": "She frowns, puffs out her cheeks and crosses her arms with the book pressed against her, annoyed.",
