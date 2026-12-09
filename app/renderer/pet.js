@@ -25,7 +25,48 @@ const PIVOT = { x: 160, y: 16 };  // drag pivot inside the pet canvas (top of he
 const M = pet.manifest(), CM = pet.clipsMeta(), TM = pet.transMeta();
 const img = {};
 for (const d of Object.values(M.states)) for (const f of d.frames) { const i = new Image(); i.src = pet.url('sprites/' + f); img[f.replace('.png', '')] = i; }
+// Seamless loops (12-09): a looping <video> seeks back to 0 at every wrap and the decoder stalls ~25 ms
+// (STALL in the probe at every restart: she held the last frame a beat each cycle). Two elements take
+// turns instead: the waiting one sits paused on frame 0, already decoded, and starts the moment the
+// other ends. Same interface as a plain clip (currentTime, duration, readyState, mt, wraps, ready...).
+class LoopVideo {
+  constructor(src) {
+    this.els = [0, 1].map(() => {
+      const e = document.createElement('video');
+      Object.assign(e, { src, loop: false, muted: true, playsInline: true, preload: 'auto' });
+      return e;
+    });
+    this.i = 0; this.loop = true; this.ready = false; this.mt = 0; this.wraps = 0; this.playing = false;
+    for (const e of this.els) {
+      const onFrame = (_now, md) => {
+        if (e === this.front) { this.mt = md.mediaTime; this.ready = true; }
+        e.requestVideoFrameCallback(onFrame);
+      };
+      e.requestVideoFrameCallback(onFrame);
+      e.addEventListener('ended', () => { if (e === this.front && this.playing) this.swap(); });
+    }
+  }
+  get front() { return this.els[this.i]; }
+  get back() { return this.els[1 - this.i]; }
+  swap() {
+    const old = this.front;
+    this.i = 1 - this.i; this.wraps++; this.mt = 0;
+    this.front.play().catch(() => {});
+    old.pause(); try { old.currentTime = 0; } catch (_) {}
+  }
+  get currentTime() { return this.front.currentTime; }
+  set currentTime(t) { this.i = 0; for (const e of this.els) { try { e.currentTime = t; } catch (_) {} } this.back.pause(); }
+  get duration() { return this.front.duration; }
+  get readyState() { return this.front.readyState; }
+  get paused() { return !this.playing; }
+  get ended() { return false; }
+  get playbackRate() { return this.els[0].playbackRate; }
+  set playbackRate(r) { for (const e of this.els) { e.playbackRate = r; e.defaultPlaybackRate = r; } }
+  play() { this.playing = true; this.back.pause(); return this.front.play(); }
+  pause() { this.playing = false; for (const e of this.els) e.pause(); }
+}
 function video(rel, loop) {
+  if (loop) return new LoopVideo(pet.url(rel));
   const v = document.createElement('video');
   Object.assign(v, { src: pet.url(rel), loop, muted: true, playsInline: true, preload: 'auto' });
   // mt = media time of the frame actually presented; wraps counts loop restarts (for world travel)
@@ -67,6 +108,11 @@ function pickVar(k) {
   for (const x of ks) if ((r -= CM[x].weight ?? 1) <= 0) return x;
   return ks[0];
 }
+// Walk speed (12-09): the two generated walks cover the ground at different speeds (left 140, right 91.5
+// clip px/s at 1x; 1.53x apart). Play left slower and right faster so both stroll at ~113 px/s. The
+// figure's travel follows media time (track_x, end_dx per wrap), so the planted boot stays put at any rate.
+const RATE = { walk_left: 0.81, walk_right: 1.24 };
+for (const [k, r] of Object.entries(RATE)) if (loops[k]) loops[k].playbackRate = r;
 const ACTS = Object.keys(CM).filter((k) => k.startsWith('act_'));
 for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }
 const has = (k) => !!img[k];
@@ -451,7 +497,7 @@ function drawClip(g, a) {
   g.save();
   // landing squash around the feet (in canvas coordinates)
   g.translate(FOOT.x, FOOT.y); g.scale(2 - P.squash.v, P.squash.v); g.translate(-FOOT.x, -FOOT.y);
-  g.drawImage(a.v, originX - P.cx, originY - P.cy, m.size[0] * k, m.size[1] * k);
+  g.drawImage(a.v.front || a.v, originX - P.cx, originY - P.cy, m.size[0] * k, m.size[1] * k);
   g.restore();
   if (pet.snap) {        // debug: any sudden change of where/how big the clip is drawn
     const r = [originX, originY, m.size[0] * k, a.v];
