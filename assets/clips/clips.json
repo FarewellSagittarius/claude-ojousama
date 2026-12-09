@@ -385,5 +385,50 @@
   "size": 640,
   "disp_baked": true,
   "prompt": "act_oops#1"
+ },
+ "act_tea": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "disp_baked": true,
+  "seed": 254069821551942,
+  "quality": true,
+  "mouth_closed": true,
+  "prompt": "act_tea#1",
+  "fps": 16,
+  "frames": 48,
+  "size": 640
+ },
+ "act_dinner": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "disp_baked": true,
+  "seed": 58412553050399,
+  "quality": true,
+  "mouth_closed": true,
+  "prompt": "act_dinner#1",
+  "fps": 16,
+  "frames": 48,
+  "size": 640
+ },
+ "act_newyear": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "disp_baked": true,
+  "seed": 131168159541216,
+  "quality": true,
+  "mouth_closed": true,
+  "prompt": "act_newyear#1",
+  "fps": 16,
+  "frames": 48,
+  "size": 640
  }
 }
