@@ -115,6 +115,9 @@ const RATE = { walk_left: 0.81, walk_right: 1.24 };
 for (const [k, r] of Object.entries(RATE)) if (loops[k]) loops[k].playbackRate = r;
 const ACTS = Object.keys(CM).filter((k) => k.startsWith('act_'));
 for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }
+// the start/stop clips of a walk play at that walk's rate too, or her pace would step at the hand-over (12-10)
+for (const [k, r] of Object.entries(RATE)) for (const t of [`idle__${k}`, `${k}__idle`])
+  if (trans[t]) { trans[t].playbackRate = r; trans[t].defaultPlaybackRate = r; }
 const has = (k) => !!img[k];
 
 // ---------- helpers ----------
