@@ -460,5 +460,20 @@
   "fps": 16,
   "frames": 48,
   "size": 640
+ },
+ "act_lunch": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "disp_baked": true,
+  "seed": 195841884948371,
+  "quality": true,
+  "mouth_closed": true,
+  "prompt": "act_lunch#1",
+  "fps": 16,
+  "frames": 48,
+  "size": 640
  }
 }
