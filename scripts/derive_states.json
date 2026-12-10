@@ -174,6 +174,20 @@
    ],
    "extra_refs": [],
    "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she is speaking calmly to the viewer with a gentle, composed, slightly confident expression, eyes fully open, both eyes looking straight at the viewer with pupils centred (a natural parallel gaze, never cross-eyed), her mouth only a little open in the middle of a word (no fang, no big open smile, not laughing), one hand raised in a small explaining gesture, the book tucked under the other arm. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "ponder_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she is thinking something over: she hugs the closed leather book against her chest with one arm and rests the index finger of her other hand lightly on her chin, head tilted very slightly, both eyes open and looking up and a little to one side together (a natural parallel gaze, never cross-eyed), mouth softly closed, calm and curious. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "search_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she is looking something up: she holds the open leather book in one hand and holds a small round brass magnifying glass over the page with the other hand, both eyes open and looking down at the page through the glass together (never cross-eyed), mouth softly closed, focused and curious. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
   }
  }
 }
