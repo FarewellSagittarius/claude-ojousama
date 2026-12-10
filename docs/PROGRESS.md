@@ -84,3 +84,16 @@
 - 12-09 14:55 P2 两项代码修好：循环双缓冲（不再每圈卡一帧）；左右走路播放速度对齐。
 - 12-09 17:30 按时间出现的动作（第三批）首批装好：早茶 act_tea、晚饭 act_dinner、元旦 act_newyear。圣诞（礼物凭空出现）、冬至（多眨一下）、午饭（便当凭空出现+眨眼）等第二轮。
 - 12-10 07:50 开心→待机过渡换成 happy__idle_h3（用户：表情奇怪，自然回到待机）。圣诞 act_xmas_t2 装上（礼物从身后拿出）。电脑 00:33 被 Windows 更新重启，06:34 恢复队列。
+
+## 12-10 / 12-11：新的工作姿势 ponder、search；午饭动作；联动
+
+- 关键帧 ponder_p_00003（托腮思考）、search_p_00002（放大镜查书），大小都在待机 ±1% 内
+- 已装：ponder_g1、search_g1；过渡 idle__ponder_g1、ponder__idle_g1、ponder__think_g1、idle__search_g1、search__idle_g1、
+  think__search_g2、search__think_g2；接头 0.995–1.004，屏幕实测头发亮度窗口 ≤4.9（进出 think，think 本身偏暗）
+- 淘汰：ponder_g2（闭眼 11–18、57–65 帧）、search_g2（74–76 帧放大镜重影）、idle__ponder_g2（闭眼 11–13）、
+  think__search_g1（眨眼 7–8）、search__think_g1（4–7 帧闭眼且不对称）
+- act_lunch = t5（便当从身后拿出再收回，全程睁眼）
+- 联动（app/renderer/claude.js）：提交问题到第一个工具之间 → ponder；Grep / Glob / WebSearch / WebFetch / ToolSearch → search；
+  Edit 类 → write；其余（Bash、Read…）→ think；PreCompact 只换气泡文字「整理笔记中…」。假事件实测顺序正确
+  （D:\AI\hooktest_poses.ps1）。hooks-install.js 的事件表加了 PreCompact：旧安装仍算已连接，托盘多一项「更新 Claude Code 联动」
+- 循环变体：write_v2、think_v2 未采用；v3、v4 在出

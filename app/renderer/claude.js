@@ -46,6 +46,7 @@ pet.on('claude', (e) => {
   const s = sess(e);
   switch (e.ev) {
     case 'SessionStart': break;
+    case 'PreCompact': if (s.phase === 'work' || s.phase === 'idle') setPhase(s, 'work', '整理笔记中…'); break;   // bubble only; she keeps her pose
     case 'UserPromptSubmit': s.t0 = now; s.tool = ''; s.esc = 0; setPhase(s, 'work', '思考中…'); break;
     case 'PreToolUse': setPhase(s, 'work', e.detail); s.tool = e.tool || ''; break;
     case 'PostToolUse': if (s.phase === 'ask') setPhase(s, 'work', e.detail); break;
@@ -121,13 +122,17 @@ function topActive() {
   return best;
 }
 const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit']);
+const SEARCH_TOOLS = new Set(['Grep', 'Glob', 'WebSearch', 'WebFetch', 'ToolSearch']);
 let workPose = 'think', workPoseT = 0;
 function claudeState() {
   if (CL.appr.length) return 'talk';
   const s = topActive();
   if (!s) return null;
   if (s.phase === 'ask') return 'talk';
-  const want = EDIT_TOOLS.has(s.tool) && loops.write ? 'write' : 'think';
+  // What she does while Claude works (12-11): no tool yet since your prompt -> finger on her chin (ponder);
+  // looking things up -> magnifying glass (search); editing -> writes; anything else (Bash, Read...) -> reads.
+  const want = EDIT_TOOLS.has(s.tool) && loops.write ? 'write' : SEARCH_TOOLS.has(s.tool) && loops.search ? 'search'
+    : !s.tool && loops.ponder ? 'ponder' : 'think';
   if (want !== workPose && now_() - workPoseT > 6) { workPose = want; workPoseT = now_(); }
   return workPose;
 }

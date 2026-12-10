@@ -15,7 +15,10 @@ const URL = `http://127.0.0.1:${PORT}/hook`;
 const PERM_URL = `http://127.0.0.1:${PORT}/permission`;
 const PERM_TIMEOUT = 120;
 const EVENTS = ['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure',
-  'PermissionRequest', 'Notification', 'Stop', 'StopFailure'];
+  'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'PreCompact'];
+// Added after the first release: an install made before 12-11 lacks these. The link still counts as connected
+// (status), the tray just offers to update it (complete).
+const LATER = new Set(['PreCompact']);
 
 function read() {
   if (!fs.existsSync(SETTINGS)) return {};
@@ -56,15 +59,16 @@ function install() {
   write(s);
 }
 function uninstall() { write(strip(read())); }
-function status() {
+function complete() { return status(true); }
+function status(all) {
   try {
     const s = read();
-    return EVENTS.every((ev) => (s.hooks?.[ev] || []).some((g) => (g.hooks || []).some((h) => ours(h) && h.type === 'http' &&
+    return EVENTS.filter((ev) => all || !LATER.has(ev)).every((ev) => (s.hooks?.[ev] || []).some((g) => (g.hooks || []).some((h) => ours(h) && h.type === 'http' &&
       (ev !== 'PermissionRequest' || h.url.endsWith('/permission')))));
   } catch (_) { return false; }
 }
 
-module.exports = { install, uninstall, status, SETTINGS };
+module.exports = { install, uninstall, status, complete, SETTINGS };
 
 if (require.main === module) {
   const cmd = process.argv[2] || 'status';

@@ -137,6 +137,7 @@ function buildMenu() {
     { label: '回到右下角', click: () => win.webContents.send('home') },
     { type: 'separator' },
     { label: on ? `Claude Code 联动：已连接（收到 ${hookCount} 个事件）` : 'Claude Code 联动：未连接', enabled: false },
+    ...(on && !hooks.complete() ? [{ label: '更新 Claude Code 联动（加入「整理笔记」提示）', click: () => { hooks.install(); tray.setContextMenu(buildMenu()); } }] : []),
     on ? { label: '断开 Claude Code 联动', click: () => { hooks.uninstall(); tray.setContextMenu(buildMenu()); } }
        : { label: '连接 Claude Code（写入 ~/.claude/settings.json）', click: () => { hooks.install(); tray.setContextMenu(buildMenu()); } },
     { label: `Cowork 本地会话：读日志（${coworkW ? coworkW.count() : 0} 个会话）`, type: 'checkbox', checked: opts.cowork, click: (m) => setCowork(m.checked) },
