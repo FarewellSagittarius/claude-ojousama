@@ -23,5 +23,12 @@
  "think:write": "Still reading with her eyes open on the page, she takes a white quill pen in her free hand and starts writing in the open book.",
  "write:think": "She finishes writing, puts the quill away and keeps reading the open book with both hands, eyes open on the page.",
  "idle:write": "She opens the leather book, takes a white quill pen in her free hand and starts writing in the book, eyes on the page.",
- "write:idle": "She finishes writing, puts the quill away, closes the book and holds it in front of her with both hands, looking up at the viewer. She ends with her calm, composed resting expression, mouth softly closed."
+ "write:idle": "She finishes writing, puts the quill away, closes the book and holds it in front of her with both hands, looking up at the viewer. She ends with her calm, composed resting expression, mouth softly closed.",
+ "idle:ponder": "She hugs the closed book against her chest with one arm and raises the index finger of her other hand to her chin, starting to think, calm and curious.",
+ "ponder:idle": "She lowers her finger from her chin and holds the book in front of her with both hands again. She ends with her calm, composed resting expression, mouth softly closed.",
+ "ponder:think": "She lowers her finger from her chin, opens the leather book with both hands and starts reading, eyes open on the page.",
+ "idle:search": "She opens the leather book in one hand, brings out a small round brass magnifying glass with the other and holds it over the page, looking at it, calm and focused.",
+ "search:idle": "She puts the magnifying glass away, closes the book and holds it in front of her with both hands, looking up at the viewer. She ends with her calm, composed resting expression, mouth softly closed.",
+ "think:search": "Still reading with her eyes open, she brings out a small round brass magnifying glass with one hand and holds it over the page of the open book.",
+ "search:think": "She puts the magnifying glass away and keeps reading the open book with both hands, eyes open on the page."
 }
