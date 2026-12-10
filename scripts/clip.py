@@ -57,7 +57,7 @@ MOUTH_POS = " Her mouth stays softly closed and still the whole time; she is not
 MOUTH_NEG = "，说话，张嘴，嘴巴一张一合，嘴唇在动，口型变化，唱歌，打哈欠"
 MOUTH_FREE = {"talk", "happy"}           # states whose mouth may move
 # eyes: Wan sometimes deforms them mid-blink (write->idle had half-closed, lopsided lids for two frames)
-EYE_NEG = "，眼睛变形，两只眼睛不对称，一只眼睁一只眼闭，眼皮线条错乱，眼睛模糊"
+EYE_NEG = "，眼睛变形，两只眼睛不对称，一只眼睁一只眼闭，眼皮线条错乱，眼睛模糊，眨单眼，抛媚眼，斗鸡眼，对眼，眯眼坏笑，半闭着眼，慢慢闭眼，犯困"
 # per-state extra negatives: the resting pose must stay calm with open eyes (blinks only)
 EXTRA_NEG = {"act_stretch": "，手臂张开，举起双臂，甩动书本，书飞出去，大幅度动作",
              "act_flower": "，长时间闭眼，透明的手，多余的手",
@@ -356,7 +356,8 @@ def place_common(state: str, s0: float) -> Image.Image:
 
 
 # 12-03: half-closed flutters in transitions read as 似眨非眨 (user). A 2 s move needs no blink at all.
-TRANS_EYES = " Her eyes stay open the whole time; she does not blink."
+TRANS_EYES = (" Her eyes stay open the whole time; she does not blink. Both eyes always move together and look the same way,"
+              " pupils centred, never cross-eyed; she never winks, never closes just one eye and never narrows her eyes into a smirk.")
 
 
 def make_transition(a: str, b: str, seed: int, quality: bool) -> Path:
