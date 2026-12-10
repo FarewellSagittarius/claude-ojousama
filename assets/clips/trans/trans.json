@@ -542,5 +542,117 @@
   "quality": true,
   "mouth_closed": true,
   "disp_baked": true
+ },
+ "idle__ponder": {
+  "from": "idle",
+  "to": "ponder",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 271802440823551,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
+ },
+ "ponder__idle": {
+  "from": "ponder",
+  "to": "idle",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 258245934661545,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
+ },
+ "ponder__think": {
+  "from": "ponder",
+  "to": "think",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 239900865152539,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
+ },
+ "idle__search": {
+  "from": "idle",
+  "to": "search",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 223710044010448,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
+ },
+ "search__idle": {
+  "from": "search",
+  "to": "idle",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 78680036465883,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
+ },
+ "think__search": {
+  "from": "think",
+  "to": "search",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 242640166210201,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
+ },
+ "search__think": {
+  "from": "search",
+  "to": "think",
+  "foot": [
+   320,
+   610
+  ],
+  "size": 640,
+  "fps": 16,
+  "frames": 33,
+  "scale_vs_sprite": 1.21607,
+  "seed": 266700308447762,
+  "quality": true,
+  "mouth_closed": true,
+  "disp_baked": true
  }
 }
