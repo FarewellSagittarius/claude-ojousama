@@ -26,7 +26,7 @@
   "size": 640,
   "fps": 16,
   "frames": 33,
-  "seed": 99386443460936,
+  "seed": 171643360111612,
   "quality": true,
   "mouth_closed": true,
   "disp_baked": true
@@ -506,7 +506,7 @@
   "fps": 16,
   "frames": 33,
   "scale_vs_sprite": 1.21607,
-  "seed": 15231627636478,
+  "seed": 240346009151699,
   "quality": true,
   "mouth_closed": true,
   "disp_baked": true
@@ -634,7 +634,7 @@
   "fps": 16,
   "frames": 33,
   "scale_vs_sprite": 1.21607,
-  "seed": 242640166210201,
+  "seed": 122037236293183,
   "quality": true,
   "mouth_closed": true,
   "disp_baked": true
