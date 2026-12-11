@@ -97,3 +97,13 @@
   Edit 类 → write；其余（Bash、Read…）→ think；PreCompact 只换气泡文字「整理笔记中…」。假事件实测顺序正确
   （D:\AI\hooktest_poses.ps1）。hooks-install.js 的事件表加了 PreCompact：旧安装仍算已连接，托盘多一项「更新 Claude Code 联动」
 - 循环变体：write_v2、think_v2 未采用；v3、v4 在出
+
+## 12-11 下午：写字变体、两条过渡、变体无缝交接
+
+- write~2 = write_v4（一次对称眨眼，11–12 帧）：第一条循环变体。clips.json 里 `"write~2": {..., "variant_of": "write"}`，
+  文件 assets/clips/write~2.webm；`python scripts/tone.py write~2` 可直接处理
+- 变体原来用普通 video，每次循环结束 startVideo() 会 seek，屏幕上每圈卡一帧（42 秒 11 次 STALL）。改成
+  `LoopVideo(src, false)`：同一条再播用 swap()，换另一条用 resume()/park()，都从已解码的第 0 帧起播。复测 8 圈 0 次 STALL
+- think__search = g4（不眨眼、无硬切）；write__idle = f6（一帧眨眼，接头 1.000）。f5 结尾头宽 0.985，不合格
+- 未采用：write_v3（眨眼有灰色残影、不对称）、think_v3（闭眼 23–40 帧）、think_v4（闭眼 4–7 帧共 4 帧，超过 3 帧）
+- 探针里的 STALL 要看时间：启动后第 1 秒内（视频还在加载）的不算，12-11 上午以为是循环卡顿，其实全是启动时的

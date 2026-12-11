@@ -30,7 +30,10 @@ for (const d of Object.values(M.states)) for (const f of d.frames) { const i = n
 // turns instead: the waiting one sits paused on frame 0, already decoded, and starts the moment the
 // other ends. Same interface as a plain clip (currentTime, duration, readyState, mt, wraps, ready...).
 class LoopVideo {
-  constructor(src) {
+  // auto = false: a take of a loop with variants. It plays once and reports `ended`; the state machine then
+  // swaps it (same take again) or resumes another parked take, so there is no seek at the hand-over either.
+  constructor(src, auto = true) {
+    this.auto = auto; this.done = false;
     this.els = [0, 1].map(() => {
       const e = document.createElement('video');
       Object.assign(e, { src, loop: false, muted: true, playsInline: true, preload: 'auto' });
@@ -43,26 +46,33 @@ class LoopVideo {
         e.requestVideoFrameCallback(onFrame);
       };
       e.requestVideoFrameCallback(onFrame);
-      e.addEventListener('ended', () => { if (e === this.front && this.playing) this.swap(); });
+      e.addEventListener('ended', () => { if (e === this.front && this.playing) { if (this.auto) this.swap(); else this.done = true; } });
     }
   }
   get front() { return this.els[this.i]; }
   get back() { return this.els[1 - this.i]; }
   swap() {
     const old = this.front;
-    this.i = 1 - this.i; this.wraps++; this.mt = 0;
+    this.i = 1 - this.i; this.wraps++; this.mt = 0; this.done = false;
     this.front.play().catch(() => {});
     old.pause(); try { old.currentTime = 0; } catch (_) {}
   }
+  // start from the parked, already decoded frame 0 (no seek, `ready` is not reset)
+  resume() {
+    this.done = false; this.playing = true; this.mt = 0; this.wraps = 0;
+    if (this.front.readyState >= 2) this.ready = true;
+    this.back.pause(); this.front.play().catch(() => {});
+  }
+  park() { this.playing = false; this.done = false; this.i = 0; for (const e of this.els) { e.pause(); try { e.currentTime = 0; } catch (_) {} } }
   get currentTime() { return this.front.currentTime; }
   set currentTime(t) { this.i = 0; for (const e of this.els) { try { e.currentTime = t; } catch (_) {} } this.back.pause(); }
   get duration() { return this.front.duration; }
   get readyState() { return this.front.readyState; }
   get paused() { return !this.playing; }
-  get ended() { return false; }
+  get ended() { return this.done; }
   get playbackRate() { return this.els[0].playbackRate; }
   set playbackRate(r) { for (const e of this.els) { e.playbackRate = r; e.defaultPlaybackRate = r; } }
-  play() { this.playing = true; this.back.pause(); return this.front.play(); }
+  play() { this.playing = true; this.done = false; this.back.pause(); return this.front.play(); }
   pause() { this.playing = false; for (const e of this.els) e.pause(); }
 }
 function video(rel, loop) {
@@ -99,7 +109,7 @@ for (const k of Object.keys(CM)) if (CM[k].variant_of && pet.exists(`clips/${k}.
 for (const k of Object.keys(CM)) if (pet.exists(`clips/${k}.webm`)) {
   CM[k] = norm(CM[k]);
   if (k.startsWith('act_')) { trans[`idle__${k}`] = video(`clips/${k}.webm`, false); TM[`idle__${k}`] = CM[k]; }
-  else { const b = CM[k].variant_of || k; loops[k] = video(`clips/${k}.webm`, !VAR[b]); CM[k].state = b; }
+  else { const b = CM[k].variant_of || k; loops[k] = VAR[b] ? new LoopVideo(pet.url(`clips/${k}.webm`), false) : video(`clips/${k}.webm`, true); CM[k].state = b; }
 }
 const baseOf = (k) => (CM[k] && CM[k].variant_of) || k;
 function pickVar(k) {
@@ -385,7 +395,12 @@ function step(now, dt) {
   if (a.kind === 'loop' && VAR[baseOf(a.key)] && a.v.ended) {
     if (P.pending) { const f = P.pending; P.pending = null; P.pendingT = undefined; P.pendingW = undefined; f(); return; }
     const key = pickVar(baseOf(a.key));
-    P.anim = { kind: 'loop', key, v: loops[key], m: CM[key] }; startVideo(loops[key]);
+    // seamless hand-over (12-11): startVideo() would seek + wait for a decoded frame (a held frame at every
+    // wrap). Same take again: its second element is parked on frame 0. Another take: it is parked there too.
+    const nv = loops[key];
+    if (nv === a.v) nv.swap();
+    else { nv.resume(); a.v.park(); }
+    P.anim = { kind: 'loop', key, v: nv, m: CM[key] }; P.lastT = 0;
     if (pet.snap) console.log('CYCLE ' + key);
     return;
   }

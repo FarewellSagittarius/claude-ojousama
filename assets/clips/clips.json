@@ -505,5 +505,21 @@
   "fps": 16,
   "frames": 80,
   "size": 640
+ },
+ "write~2": {
+  "scale_vs_sprite": 1.21607,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 132151976111193,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 80,
+  "size": 640,
+  "disp_baked": true,
+  "prompt": "write#1",
+  "variant_of": "write"
  }
 }
