@@ -183,6 +183,8 @@ function dispOf(a) {
 // she mostly stays at home: bottom-right by default, or wherever you last put her down
 function home() { P.anchorX = SW() - 200; P.homeX = P.anchorX; }
 const SLEEP_AFTER = 300;          // s without any touch / Claude activity
+// 12-12 (user: "she sleeps too much, no sleeping by day"): she only falls asleep, or dozes off, between 23:00 and 7:00.
+const isNight = () => { const h = new Date().getHours(); return h >= 23 || h < 7; };
 const AWAY = 120;                 // px from home that counts as 'away'
 home();
 
@@ -282,7 +284,7 @@ const EVENT_ACTS = new Set(['act_done', 'act_oops']);
 function pickAct() {
   const h = new Date().getHours();
   const ok = ACTS.filter((k) => k !== lastAct && !EVENT_ACTS.has(k) && !TIMED[k] &&
-    (k !== 'act_doze' || (h >= 13 && h < 16) || h >= 22 || h < 2));
+    (k !== 'act_doze' || isNight()));
   const k = ok.length ? ok[Math.floor(Math.random() * ok.length)] : '';
   if (k) lastAct = k;
   return k;
@@ -442,12 +444,18 @@ function step(now, dt) {
   if (P.stroll && P.state !== 'walk' && P.stroll.phase !== 'home' && !P.pending && a.kind !== 'trans') P.stroll = null;
   // Claude Code sessions (claude.js) take priority over free behaviour while they are working / need you
   const cw = typeof claudeState === 'function' ? claudeState() : null;
+  // morning: she fell asleep on her own during the night -> gets up at 7 (sleep has no time limit of its own).
+  // A sleep you picked from the tray menu is left alone.
+  if (P.autoSleep && P.state === 'sleep' && !isNight() && !P.pending && a.kind !== 'trans') {
+    P.autoSleep = false; P.lastTouch = now; request('idle');
+  }
+  if (P.state !== 'sleep' && a.kind !== 'trans' && !P.pending) P.autoSleep = false;
   if (cw) {
     if (now > P.until && !P.pending && a.kind !== 'trans') { if (P.state !== cw) request(cw); else P.until = now + rand(5, 10); }
   } else if (P.auto && now > P.until && !P.pending && a.kind !== 'trans' && !P.stroll) {
     const tk = dueTimed();
     if (tk && P.state === 'sleep') P.lastTouch = now;           // meal time / festival: she wakes up for it
-    if (now - P.lastTouch > SLEEP_AFTER) request('sleep');
+    if (now - P.lastTouch > SLEEP_AFTER && isNight()) { P.autoSleep = true; request('sleep'); }   // 12-12: never by day
     else if (P.state !== 'idle') request('idle');               // every action comes back to resting
     else if (Math.abs(figureX() - P.homeX) > AWAY) startStroll(true);   // got moved away: walk home
     else if (tk && Math.random() < 0.35 && playTimed(tk)) { /* meal / festival */ }
