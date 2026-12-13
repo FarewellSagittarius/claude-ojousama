@@ -165,9 +165,21 @@ const kOf = (m) => S / m.scale_vs_sprite;
 // idle->talk/happy/sad/sleep change. Shrink those states (most of the head difference, a little of
 // the body); transitions ramp from one state's size to the other's, scaled about the feet.
 const DISP = { talk: 0.93, happy: 0.923, shy: 0.96, pout: 0.967, sad: 0.874, sleep: 0.886 };
+// Clips generated at the unified size can still come out a little off: think (reading) is 1.7% taller than idle
+// (its keyframe; 12-13 user: "she grows when she reads"). Same ramp over the transitions in and out.
+const BAKED_FIX = { think: 0.983 };
+function bakedFix(a) {
+  const m = a.m;
+  if (a.kind !== 'trans') return BAKED_FIX[m.state] || 1;
+  const [f, t] = String(a.name || '').split('__');
+  const d0 = BAKED_FIX[f] || 1, d1 = BAKED_FIX[t] || 1;
+  if (d0 === d1) return d0;
+  const x = a.v.duration ? Math.min(1, a.v.currentTime / a.v.duration) : 0;
+  return d0 + (d1 - d0) * x * x * (3 - 2 * x);
+}
 function dispOf(a) {
   const m = a.m;
-  if (m.disp_baked) return 1;                           // generated at the unified size (clip.py KF_SCALE)
+  if (m.disp_baked) return bakedFix(a);                 // generated at the unified size (clip.py KF_SCALE)
   if (!m.from || !m.to) return DISP[m.state] || 1;      // loops; act_* clips have no state -> idle size
   if (m.disp && a.v.duration) {                         // per-frame table from scripts/head_scale.py
     const n = m.disp.length, x = Math.min(n - 1, (a.v.currentTime / a.v.duration) * (n - 1));
