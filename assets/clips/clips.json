@@ -15,19 +15,19 @@
   "prompt": "idle#1"
  },
  "think": {
-  "scale_vs_sprite": 1.19658,
+  "scale_vs_sprite": 1.22137,
   "foot": [
    320,
    610
   ],
-  "seed": 162302416434726,
+  "seed": 107223288826782,
   "fps": 16,
   "frames": 80,
   "size": 640,
   "quality": true,
   "mouth_closed": true,
   "disp_baked": true,
-  "prompt": "think#1"
+  "prompt": "think#0"
  },
  "talk": {
   "scale_vs_sprite": 1.21212,

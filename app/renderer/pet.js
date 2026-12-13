@@ -167,7 +167,7 @@ const kOf = (m) => S / m.scale_vs_sprite;
 const DISP = { talk: 0.93, happy: 0.923, shy: 0.96, pout: 0.967, sad: 0.874, sleep: 0.886 };
 // Clips generated at the unified size can still come out a little off: think (reading) is 1.7% taller than idle
 // (its keyframe; 12-13 user: "she grows when she reads"). Same ramp over the transitions in and out.
-const BAKED_FIX = { think: 0.983 };
+const BAKED_FIX = {};               // 12-14: think redone on a keyframe at idle size (think_p_00010) -> no fix needed
 function bakedFix(a) {
   const m = a.m;
   if (a.kind !== 'trans') return BAKED_FIX[m.state] || 1;
