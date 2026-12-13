@@ -188,6 +188,13 @@
    ],
    "extra_refs": [],
    "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same head size relative to her body, the same overall height, the same outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose and facial expression: she is looking something up: she holds the open leather book in one hand and holds a small round brass magnifying glass over the page with the other hand, both eyes open and looking down at the page through the glass together (never cross-eyed), mouth softly closed, focused and curious. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "think_p": {
+   "base_refs": [
+    "_kf_idle_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same slim figure, the same head size relative to her body, the same overall height, the same outfit with the same skirt length, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose: calm and focused, she reads the same leather book as in image 1, now open, holding it in both hands low in front of her waist, the book no bigger than in image 1 and not covering her chest or face, her eyes looking down at the pages, mouth softly closed. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
   }
  }
 }

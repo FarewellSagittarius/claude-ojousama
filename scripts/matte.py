@@ -22,12 +22,33 @@ def _post(path, data):
     return json.loads(urllib.request.urlopen(req).read())
 
 
-def _masks(paths, tag):
+def _crop_box(p, bg, margin=48):
+    """Square box around the figure (pixels clearly off the flat backdrop), padded. BiRefNet works at a fixed
+    1024 px: on the wide walk canvas the small figure's loose hair got only a few pixels and was cut apart
+    (12-13). Giving it just the figure roughly doubles the detail it sees."""
+    c = np.asarray(Image.open(p).convert("RGB"), dtype=np.int16)
+    fg = (np.abs(c - np.array(bg, np.int16)).max(-1) > 30)
+    fg = ndimage.binary_opening(fg, iterations=2)
+    ys, xs = np.nonzero(fg)
+    y0, y1, x0, x1 = ys.min() - margin, ys.max() + margin, xs.min() - margin, xs.max() + margin
+    side = max(y1 - y0, x1 - x0); cy, cx = (y0 + y1) // 2, (x0 + x1) // 2
+    return cx - side // 2, cy - side // 2, cx - side // 2 + side, cy - side // 2 + side
+
+
+def _masks(paths, tag, crop=False, bg=(128, 128, 128)):
     inp = COMFY / "input" / "claude" / "mat" / tag
     inp.mkdir(parents=True, exist_ok=True)
-    ids = []
+    ids, boxes = [], []
     for i, p in enumerate(paths):
-        shutil.copy2(p, inp / f"{i:03d}.png")
+        if crop:
+            box = _crop_box(p, bg); boxes.append(box)
+            Image.open(p).convert("RGB").crop(box).save(inp / f"{i:03d}.png")   # outside the image -> black, refilled below
+            im = Image.open(inp / f"{i:03d}.png"); full = Image.open(p).convert("RGB")
+            cv = Image.new("RGB", im.size, tuple(bg)); cv.paste(full.crop((max(box[0], 0), max(box[1], 0), min(box[2], full.width), min(box[3], full.height))),
+                                                                (max(-box[0], 0), max(-box[1], 0)))
+            cv.save(inp / f"{i:03d}.png")
+        else:
+            shutil.copy2(p, inp / f"{i:03d}.png")
         g = {"m": {"class_type": "LoadBackgroundRemovalModel", "inputs": {"bg_removal_name": "birefnet.safetensors"}},
              "img": {"class_type": "LoadImage", "inputs": {"image": f"claude/mat/{tag}/{i:03d}.png"}},
              "rb": {"class_type": "RemoveBackground", "inputs": {"bg_removal_model": ["m", 0], "image": ["img", 0]}},
@@ -44,12 +65,24 @@ def _masks(paths, tag):
                 im = h[pid]["outputs"]["s"]["images"][0]
                 out.append(COMFY / "output" / im["subfolder"] / im["filename"]); break
             time.sleep(0.3)
-    return [np.asarray(Image.open(p).convert("L"), dtype=np.float32) / 255 for p in out]
+    ms = [np.asarray(Image.open(p).convert("L"), dtype=np.float32) / 255 for p in out]
+    if not crop:
+        return ms
+    res = []
+    for p, m, (x0, y0, x1, y1) in zip(paths, ms, boxes):
+        W, H = Image.open(p).size
+        if m.shape != (y1 - y0, x1 - x0):
+            m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).resize((x1 - x0, y1 - y0), Image.BILINEAR), np.float32) / 255
+        full = np.zeros((H, W), np.float32)
+        sx0, sy0, sx1, sy1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+        full[sy0:sy1, sx0:sx1] = m[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0]
+        res.append(full)
+    return res
 
 
-def matte_frames(paths, bg=(0, 255, 0), tag=None, temporal=True):
+def matte_frames(paths, bg=(0, 255, 0), tag=None, temporal=True, crop=False):
     tag = tag or uuid.uuid4().hex[:8]
-    A = _masks(paths, tag)
+    A = _masks(paths, tag, crop=crop, bg=bg)
     if temporal and len(A) > 2:
         S = []
         for i, a in enumerate(A):

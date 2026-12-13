@@ -149,7 +149,8 @@ def post(kind, name, files, meta, x0, end_dx, is_loop):
     if d.exists():
         shutil.rmtree(d)
     (d / "rgba_loop").mkdir(parents=True)
-    mat = C.matte_frames([derive.COMFY / "output" / f for f in sorted(files)], bg=C.BG, tag=f"w_{name}_{int(time.time())}")
+    mat = C.matte_frames([derive.COMFY / "output" / f for f in sorted(files)], bg=C.BG, tag=f"w_{name}_{int(time.time())}",
+                         crop=True)                # 12-13: matte the figure, not the wide canvas (hair detail)
     if is_loop:                             # long walking runs drift the palette: hold frame 0's
         mat = C.color_lock(mat)
     raw = [np.asarray(Image.fromarray(f, "RGBA").resize((WW, WH), Image.LANCZOS)) for f in mat]
