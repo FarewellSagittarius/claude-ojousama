@@ -186,6 +186,7 @@ const SLEEP_AFTER = 300;          // s without any touch / Claude activity
 // 12-12 (user: "she sleeps too much, no sleeping by day"): she only falls asleep, or dozes off, between 23:00 and 7:00.
 const isNight = () => { const h = new Date().getHours(); return h >= 23 || h < 7; };
 const AWAY = 120;                 // px from home that counts as 'away'
+const AUTO_WALK = false;          // 12-13: no strolls / walking home on her own (tray "散步" still walks)
 home();
 
 function snapshot(now, dur = 0.22) {
@@ -457,10 +458,12 @@ function step(now, dt) {
     if (tk && P.state === 'sleep') P.lastTouch = now;           // meal time / festival: she wakes up for it
     if (now - P.lastTouch > SLEEP_AFTER && isNight()) { P.autoSleep = true; request('sleep'); }   // 12-12: never by day
     else if (P.state !== 'idle') request('idle');               // every action comes back to resting
-    else if (Math.abs(figureX() - P.homeX) > AWAY) startStroll(true);   // got moved away: walk home
+    // 12-13 (user): walking never starts by itself for now (the walk clips don't look good enough yet).
+    // Moved away from home: that spot becomes home. Walking from the tray menu still works.
+    else if (Math.abs(figureX() - P.homeX) > AWAY) { if (AUTO_WALK) startStroll(true); else P.homeX = figureX(); }
     else if (tk && Math.random() < 0.35 && playTimed(tk)) { /* meal / festival */ }
     else {
-      const next = pick({ rest: 32, act: ACTS.length ? 15 : 0, stroll: 14, think: 14, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
+      const next = pick({ rest: 32, act: ACTS.length ? 15 : 0, stroll: AUTO_WALK ? 14 : 0, think: 14, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
       if (next === 'rest') P.until = now + rand(30, 60);
       else if (next === 'act') { if (!playAct(pickAct())) P.until = now + rand(20, 40); }
       else if (next === 'stroll') startStroll(false);
