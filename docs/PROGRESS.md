@@ -141,3 +141,15 @@
   80 帧里只有 5 帧读到（246），其余回落成目标值 237 → 这 5 帧所有浅色像素 −9，单帧变暗。另外 idle 的白色读数本身会跳
   （f7→f8 240.5→231.9，原片没变）。改法见 palette.py fill_materials / runmed；整身逐帧最大跳动 think 2.12→0.58、
   sleep 2.26→0.65、write 2.06→0.54；屏幕实测进出看书 / 写字头发亮度窗口 ≤2.0（以前 3–4.5）
+## 12-16：写字视线朝书（新关键帧）
+
+- 用户 12-15 晚：写字时眼睛没看书。原 write_p_00004 视线看屏幕（提示词写了 eyes on the page，Qwen 没照做）
+- 以 write_p_00004 为图 1 只改视线（derive_states write_g），8 张里选 write_g_00004：两眼往左下看书页/笔尖。
+  原图整体小 3.4%，等比放大 1.035、脚对齐 → 身高 0.999、头宽 1.000（旧写字头宽 0.955）。旧关键帧在 outputs/stale_bak/write_kf_pre_1216
+- redo33 出 4 条循环 + 4 段过渡各 2 条。装：write = g1（f48–49 对称眨眼）、write~2 = g3（f14–15、f61–62 对称眨眼）；
+  idle__write g1、write__idle g1、think__write g1（f12 半眯一帧）、write__think g1（f8–10 对称闭眼 3 帧）
+- 淘汰：write g2（f6–7、f29–30、f52 单眼）、g4（f24–28 闭眼 5 帧）；idle__write g2（f21 头突然转）、write__idle g2（f28–31 闭眼带残影）、
+  think__write g2（f21–22 跳）、write__think g2（f27 单眼眯）
+- 旧 write~3（v8，旧关键帧）撤下，文件在 outputs/stale_bak/write3_oldkf_1216；第三条变体在补出
+- hooktest：write → write__think → think 直接过渡；40 秒 write / write~2 都轮到。屏幕头发亮度：idle__write 窗口 3.4、write 2.9
+  （低头后头发受光面变少，原来就有 3 左右）
