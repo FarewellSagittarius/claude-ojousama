@@ -121,7 +121,7 @@ function pickVar(k) {
 // Walk speed (12-09): the two generated walks cover the ground at different speeds (left 140, right 91.5
 // clip px/s at 1x; 1.53x apart). Play left slower and right faster so both stroll at ~113 px/s. The
 // figure's travel follows media time (track_x, end_dx per wrap), so the planted boot stays put at any rate.
-const RATE = { walk_left: 0.81, walk_right: 1.24 };
+const RATE = { walk_left: 0.70, walk_right: 1.24 };   // 12-15 walk_left w2: 318 px / 36 frames (was 304 / 40 at 0.81)
 for (const [k, r] of Object.entries(RATE)) if (loops[k]) loops[k].playbackRate = r;
 const ACTS = Object.keys(CM).filter((k) => k.startsWith('act_'));
 for (const k of Object.keys(TM)) if (pet.exists(`clips/trans/${k}.webm`)) { TM[k] = norm(TM[k]); trans[k] = video(`clips/trans/${k}.webm`, false); }

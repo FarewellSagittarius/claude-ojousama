@@ -97,3 +97,42 @@ def _fix(f):
 
 def restore(key, frames, meta):
     return np.stack([_fix(f) for f in frames])
+
+
+def _cool(f):
+    """12-15: crop-matted walks keep clean edges, but Wan paints some back-hair undersides teal / blue-grey
+    (no such colour in the design). Pixels that are cool (g or b above r), neither black line (l < 40) nor
+    light cloth (l > 190), and within 7 px of orange hair get the nearest orange hair colour at their own
+    luminance, so the shading stays. Alpha is untouched; neutral greys (lace, cuffs: r~g~b) are left alone."""
+    rgb = f[..., :3].astype(np.float32); a = f[..., 3]
+    l = rgb @ W; r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    orange = (a > 200) & (r > 150) & (r - b > 60) & (g - b > 20)
+    if not orange.any():
+        return f
+    near = cv2.dilate(orange.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) > 0
+    cool = (a > 0) & near & ((g > r + 6) | (b > r + 6)) & (l > 40) & (l < 190)
+    # the same strands also come out dark neutral grey: only along the outside of the hair, and only above the
+    # waist (below it the black skirt panels meet the hair and the outside)
+    ys = np.nonzero((a > 128).any(1))[0]
+    upper = np.zeros_like(near); upper[:ys.min() + int((ys.max() - ys.min()) * .55)] = True
+    near_out = cv2.dilate((a < 30).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))) > 0
+    grey = (a > 0) & near & near_out & upper & (rgb.max(2) - rgb.min(2) < 40) & (l > 40) & (l < 150)
+    # and near-black mottling in those strands: small neutral dark patches only (the black bow and corset are
+    # big connected areas; warm brown line art has r - b > 15)
+    dark = (a > 0) & near & near_out & upper & (rgb.max(2) - rgb.min(2) < 40) & (r - b < 15) & (l > 12) & (l <= 40)
+    lab, n = ndimage.label(dark | grey)
+    if n:
+        sizes = ndimage.sum(np.ones(a.shape), lab, range(1, n + 1))
+        dark &= np.isin(lab, 1 + np.nonzero(sizes < 150)[0])
+    cool |= grey | dark
+    if not cool.any():
+        return f
+    _, (oy, ox) = ndimage.distance_transform_edt(~orange, return_indices=True)
+    src = rgb[oy[cool], ox[cool]]
+    k = (l[cool] / np.maximum(src @ W, 1))[:, None]
+    out = f.copy(); out[cool, :3] = np.clip(src * k, 0, 255).astype(np.uint8)
+    return out
+
+
+def cool_hair(frames):
+    return np.stack([_cool(f) for f in frames])

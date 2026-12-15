@@ -54,6 +54,9 @@ def main():
         if meta.get('world') and meta.get('matte') != 'crop':      # old full-canvas mattes only
             from walk_edges import restore
             frames = restore(key, frames, meta)
+        elif meta.get('world'):                                     # crop mattes: only the teal hair shadows
+            from walk_edges import cool_hair
+            frames = cool_hair(frames)
         tmp = dst.with_suffix('.tmp.webm')
         palette.encode(tmp, palette.grade(frames, meta, key), meta['fps'])
         tmp.replace(dst)
