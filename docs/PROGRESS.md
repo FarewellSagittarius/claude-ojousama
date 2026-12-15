@@ -133,3 +133,11 @@
 - 还是旧的：idle__walk_right、walk_right__idle、walk_left__walk_right
 - 新工具：D:\AI\walk_cmp.py、walk_zoom.py、raw_zoom(L).py、strip.py（全帧看朝向/窜动）、footslip.py（落地脚滑动）。
   world 片子的 track_x 步长交替大小 = 朝向来回闪；cutcheck 偶数帧连续超标也是同一个问题
+## 12-15 晚：托盘「动作」「大小」，看书闪亮度
+
+- 托盘的状态列表收进「动作」子菜单，加了写字 / 托腮思考 / 查书；「大小」子菜单 70–150%，存在
+  %APPDATA%\claude-ojousama\settings.json，切换后页面重新加载（pet.js ZOOM：画布、S、FOOT、PIVOT、zz、气泡锚点一起缩放）
+- 看书亮度不稳：think 原片很平，是调色造成的。palette.measure 的白色读数要 >100 个像素，think 的袖子正好卡在边上，
+  80 帧里只有 5 帧读到（246），其余回落成目标值 237 → 这 5 帧所有浅色像素 −9，单帧变暗。另外 idle 的白色读数本身会跳
+  （f7→f8 240.5→231.9，原片没变）。改法见 palette.py fill_materials / runmed；整身逐帧最大跳动 think 2.12→0.58、
+  sleep 2.26→0.65、write 2.06→0.54；屏幕实测进出看书 / 写字头发亮度窗口 ≤2.0（以前 3–4.5）
