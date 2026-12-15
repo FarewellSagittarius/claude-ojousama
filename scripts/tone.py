@@ -58,7 +58,10 @@ def main():
             from walk_edges import cool_hair
             frames = cool_hair(frames)
         tmp = dst.with_suffix('.tmp.webm')
-        palette.encode(tmp, palette.grade(frames, meta, key), meta['fps'])
+        graded = palette.grade(frames, meta, key)
+        if key not in trans and not key.startswith('act_') and not meta.get('world'):
+            graded = palette.hair_lock(graded)      # loops: hair mean held at the keyframe's (12-15, ponder)
+        palette.encode(tmp, graded, meta['fps'])
         tmp.replace(dst)
         print(key, flush=True)
 

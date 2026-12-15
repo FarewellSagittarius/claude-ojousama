@@ -144,7 +144,7 @@ def grade(frames, meta, name):
         orange = np.clip((r-b-42)/55, 0, 1)*np.clip((l-42)/55, 0, 1)
         shadow = np.clip((90-l)/42, 0, 1)*np.clip(l/28, 0, 1)
         light = np.clip((l-165)/47, 0, 1)*(1-orange)
-        adj = (orange*np.clip(134-hair, -20, 20) + shadow*np.clip(38-dark, -12, 12)
+        adj = (orange*np.clip(134-hair, -20, 20) + shadow*np.clip(38-dark, -20, 12)
                + light*np.clip(237-white, -14, 14))
         yy, xx = np.ogrid[y:y+h, x:x+w]
         face = np.clip((.225-np.abs((xx-cx)/height))/.05, 0, 1)*np.clip(
@@ -155,3 +155,36 @@ def grade(frames, meta, name):
         yield out
 
 
+
+def _hair_mean(f):
+    s = f[::2, ::2]
+    px = s[s[..., 3] > 230, :3].astype(np.float32)
+    r, g, b = px.T
+    m = (r > g) & (g > b) & (r > 150) & (g - b > 25) & ((r - b) / np.maximum(r, 1) > .55)
+    return (px[m] @ W).mean() if m.sum() > 200 else np.nan
+
+
+def hair_lock(frames, max_shift=5):
+    """12-15 (user: ponder's brightness is off). grade() matches each frame's hair *median*; the mean over all
+    hair pixels (what the eye takes in, and what the probe's HY measures) can still drift as the shading area
+    grows: ponder sank from 130.7 to 127.8 within two seconds on screen and jumped back on leaving. For a loop,
+    shift the orange pixels so every frame's hair mean equals frame 0's (the keyframe the transitions share)."""
+    frames = list(frames)
+    hm = np.array([_hair_mean(f) for f in frames], np.float32)
+    if not np.isfinite(hm).all():
+        yield from frames
+        return
+    d = np.clip(hm[0] - hm, -max_shift, max_shift)
+    e = np.pad(d, 1, mode='wrap')
+    d = .25 * e[:-2] + .5 * d + .25 * e[2:]
+    for f, dd in zip(frames, d):
+        if abs(dd) < .05:
+            yield f
+            continue
+        out = f.copy()
+        rgb = out[..., :3].astype(np.float32)
+        r, g, b = rgb.transpose(2, 0, 1)
+        l = rgb @ W
+        orange = np.clip((r - b - 42) / 55, 0, 1) * np.clip((l - 42) / 55, 0, 1) * (out[..., 3] > 0)
+        out[..., :3] = np.rint(np.clip(rgb + (orange * dd)[..., None], 0, 255)).astype(np.uint8)
+        yield out
