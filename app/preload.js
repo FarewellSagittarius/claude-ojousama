@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('pet', {
   capture: (rect, name) => ipcRenderer.send('capture', rect, name),
   hit: (over) => ipcRenderer.send('hit', over),
   menu: () => ipcRenderer.send('menu'),
+  zoom: () => ipcRenderer.sendSync('get-zoom'),
   notify: (n) => ipcRenderer.send('notify', n),
   decide: (key, decision) => ipcRenderer.send('decide', key, decision),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, ...a) => fn(...a)),

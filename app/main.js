@@ -118,8 +118,22 @@ app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => approvals.stop());
 ipcMain.on('decide', (_e, key, decision) => approvals.decide(key, decision));
 
-const STATES = [['idle', '待机'], ['walk', '散步'], ['think', '看书'], ['talk', '说话'], ['happy', '开心'],
-  ['shy', '害羞'], ['pout', '鼓腮'], ['sad', '委屈'], ['sleep', '睡觉']];
+const STATES = [['idle', '待机'], ['walk', '散步'], ['think', '看书'], ['write', '写字'], ['ponder', '托腮思考'],
+  ['search', '查书'], ['talk', '说话'], ['happy', '开心'], ['shy', '害羞'], ['pout', '鼓腮'], ['sad', '委屈'], ['sleep', '睡觉']];
+
+// overall size (12-15): kept in <userData>/settings.json; changing it reloads the page at the new size
+const SETTINGS = () => path.join(app.getPath('userData'), 'settings.json');
+let settings = { zoom: 1 };
+try { settings = { ...settings, ...JSON.parse(require('fs').readFileSync(SETTINGS(), 'utf8')) }; } catch (_) { /* first run */ }
+const ZOOMS = [0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5];
+ipcMain.on('get-zoom', (e) => { e.returnValue = settings.zoom; });
+function setZoom(z) {
+  if (z === settings.zoom) return;
+  settings.zoom = z;
+  try { require('fs').writeFileSync(SETTINGS(), JSON.stringify(settings, null, 1)); } catch (err) { console.error('settings:', err.message); }
+  if (win && !win.isDestroyed()) win.webContents.reload();
+  if (tray) tray.setContextMenu(buildMenu());
+}
 function buddyLabel() {
   const b = approvals.buddy();
   if (!b.connected) return 'Hardware Buddy：未连接（USB）';
@@ -131,7 +145,9 @@ function buildMenu() {
   return Menu.buildFromTemplate([
     { label: hidden ? '显示大小姐' : '隐藏大小姐（点托盘图标也行）', click: () => setHidden(!hidden) },
     { type: 'separator' },
-    ...STATES.map(([id, label]) => ({ label, click: () => win.webContents.send('set-state', id) })),
+    { label: '动作', submenu: STATES.map(([id, label]) => ({ label, click: () => win.webContents.send('set-state', id) })) },
+    { label: `大小（${Math.round(settings.zoom * 100)}%）`, submenu: ZOOMS.map((z) => ({
+      label: `${Math.round(z * 100)}%`, type: 'radio', checked: Math.abs(z - settings.zoom) < 1e-6, click: () => setZoom(z) })) },
     { type: 'separator' },
     { label: '自由活动', type: 'checkbox', checked: opts.auto, click: (m) => { opts.auto = m.checked; win.webContents.send('auto', m.checked); } },
     { label: '回到右下角', click: () => win.webContents.send('home') },

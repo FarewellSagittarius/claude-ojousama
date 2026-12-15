@@ -201,7 +201,7 @@ function tick() {
   if (bubble.classList.contains('show')) {
     const w = bubble.offsetWidth, h = bubble.offsetHeight;
     const x = clamp(P.cx + FOOT.x - w / 2, 6, window.innerWidth - w - 6);
-    const y = clamp(P.cy + 88 - h, 4, window.innerHeight - h - 4);
+    const y = clamp(P.cy + 88 * ZOOM - h, 4, window.innerHeight - h - 4);
     bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
   requestAnimationFrame(tick);

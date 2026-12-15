@@ -47,7 +47,7 @@ def main():
             frames = palette.decode(dst, meta)
             v = np.array([palette.measure(f, round(meta['scale_vs_sprite']*460))[1] for f in frames])
             face = v[:, :3] @ palette.W
-            print(f'{key:28} hair {np.median(v[:,3]):5.1f} face {np.nanmedian(face):5.1f} '
+            print(f'{key:28} hair {np.nanmedian(v[:,3]):5.1f} face {np.nanmedian(face):5.1f} '
                   f'range {np.nanpercentile(face,95)-np.nanpercentile(face,5):4.1f}', flush=True)
             return
         frames = palette.decode(originals(rel), meta)

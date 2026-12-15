@@ -67,15 +67,38 @@ def measure(f, height):
     hair = rgb[(r > 150) & (r > g) & (g-b > 25) & (b < .45*r)]
     dark = rgb[(r < 87) & (g < 65) & (b < 65)]
     white = rgb[(r > 200) & (g > 188) & (r-b < 21) & (r-b > -8)]
-    def mid(px, fallback):
-        return np.median(px, 0) @ W if len(px) > 100 else fallback
-    return (cx, top), np.r_[skin, mid(hair, 134), mid(dark, 38), mid(white, 237)]
+    def mid(px):        # nan = too few pixels of that material in this frame (grade() decides what to use)
+        return np.median(px, 0) @ W if len(px) > 100 else np.nan
+    return (cx, top), np.r_[skin, mid(hair), mid(dark), mid(white)]
+
+
+TARGETS = (134, 38, 237)     # hair, dark, white
+
+
+def fill_materials(v):
+    """12-15 (user: reading flickers): a material with too few pixels used to fall back to its target, i.e. no
+    correction, frame by frame. think's sleeves sit right at the 100-px limit, so 5 frames out of 80 got a real
+    reading (white 246 -> -9 on every light pixel) between frames with none: one-frame dips. Now a material
+    found in at most half the frames is left uncorrected throughout; otherwise the gaps are interpolated."""
+    rel = np.arange(len(v), dtype=np.float32)
+    for i, target in zip((3, 4, 5), TARGETS):
+        ok = np.isfinite(v[:, i])
+        v[:, i] = np.interp(rel, rel[ok], v[ok, i]) if ok.mean() > .5 else target
+    return v
+
+
+def runmed(x, n, wrap):
+    h = n // 2
+    e = np.pad(x, h, mode='wrap' if wrap else 'edge')
+    return np.array([np.median(e[i:i + n]) for i in range(len(x))], np.float32)
 
 
 def grade(frames, meta, name):
     height = round(460*meta['scale_vs_sprite'])
     centers, samples = zip(*(measure(f, height) for f in frames))
     v = np.array(samples, np.float32)
+    white_found = np.isfinite(v[:, 5]).mean() > .5
+    v = fill_materials(v)
     # Do not chase a blush or a book obscuring the lower face.
     rel = np.linspace(0, 1, len(v))
     for i in range(3):
@@ -86,6 +109,22 @@ def grade(frames, meta, name):
     smooth = .16*ext[:-2] + .68*v + .16*ext[2:]
     # Suppress measurement noise without lag when the keyframe flashes.
     v = np.where(np.abs(smooth-v) > 1.2, v, smooth)
+    # 12-15 (user: reading flickers). The white reading is the median of a few hundred sleeve pixels and jumps by
+    # up to 9 between frames when the source does not change at all (idle f7->f8: 240.5 -> 231.9), and the
+    # grade turned each jump into a flash of every light pixel. The mean of all light pixels (lw) follows the
+    # source smoothly, so: slow level = running median of the reading, fast changes = lw's own.
+    lw = []
+    for f in frames:
+        px = f[::2, ::2][f[::2, ::2, 3] > 230, :3].astype(np.float32) @ W
+        lw.append(px[px > 200].mean() if (px > 200).sum() > 50 else np.nan)
+    lw = np.array(lw, np.float32)
+    if np.isfinite(lw).all():
+        if white_found:
+            v[:, 5] = runmed(v[:, 5], 9, loop) + np.clip(lw - runmed(lw, 9, loop), -8, 8)
+        elif loop:
+            # no reading at all (think): hold the light areas at the loop's median level instead of keeping the
+            # source's drift (think: +4 over the loop, back in two frames at the wrap = a pulse every cycle)
+            v[:, 5] = v[:, 5] + np.clip(lw - np.median(lw), -8, 8)
     corrections = np.clip(SKIN-v[:, :3], -22, 26)
     if 'shy' in name:
         # Keep the actual blush intact. Fade only the correction near the neutral endpoint.

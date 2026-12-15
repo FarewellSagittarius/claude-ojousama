@@ -7,6 +7,11 @@
 // Loops start/end on the state's keyframe; transitions go keyframe A -> keyframe B.
 'use strict';
 const cv = document.getElementById('c');
+// overall size (12-15, user: tray menu 大小). Everything in the pet canvas is laid out for 100%; the canvas,
+// the sprite scale S and the feet / pivot points grow with it, clips follow through kOf (S). The menu
+// stores the value in the main process and reloads this page.
+const ZOOM = Math.min(1.6, Math.max(0.5, Number(pet.zoom && pet.zoom()) || 1));
+cv.width = Math.round(320 * ZOOM); cv.height = Math.round(330 * ZOOM);
 const ctx = cv.getContext('2d', { willReadFrequently: true });
 const W = cv.width, H = cv.height;
 const DPR = window.devicePixelRatio || 1;
@@ -17,9 +22,9 @@ const layer = layerCanvas(), lg = layer.getContext('2d');
 const snap = layerCanvas(), sg = snap.getContext('2d');
 for (const g of [ctx, lg, sg]) g.imageSmoothingQuality = 'high';
 
-const S = 0.5;                    // 512 px sprite canvas drawn at 256 px
-const FOOT = { x: 160, y: 322 };  // feet inside the pet canvas
-const PIVOT = { x: 160, y: 16 };  // drag pivot inside the pet canvas (top of head)
+const S = 0.5 * ZOOM;                          // 512 px sprite canvas drawn at 256 px (at 100%)
+const FOOT = { x: 160 * ZOOM, y: 322 * ZOOM };  // feet inside the pet canvas
+const PIVOT = { x: 160 * ZOOM, y: 16 * ZOOM };  // drag pivot inside the pet canvas (top of head)
 
 // ---------- assets ----------
 const M = pet.manifest(), CM = pet.clipsMeta(), TM = pet.transMeta();
@@ -443,7 +448,7 @@ function step(now, dt) {
   }
   if (P.state === 'talk' && now >= P.talk.next) { P.talk.open = !P.talk.open; P.talk.next = now + rand(0.09, 0.22); }
   P.hop = P.state === 'happy' && a.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
-  if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196, y: 120, t: now });
+  if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196 * ZOOM, y: 120 * ZOOM, t: now });
 
   // something asked for a one-shot action (finished turn, error): play it once she is back to resting
   if (P.queueAct && P.mode === 'ground' && P.state === 'idle' && a.kind === 'loop' && !P.pending) {
