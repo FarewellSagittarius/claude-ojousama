@@ -195,6 +195,13 @@
    ],
    "extra_refs": [],
    "prompt": "Keep image 1 exactly: the same chibi girl with exactly the same body proportions, the same slim figure, the same head size relative to her body, the same overall height, the same outfit with the same skirt length, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her pose: calm and focused, she reads the same leather book as in image 1, now open, holding it in both hands low in front of her waist, the book no bigger than in image 1 and not covering her chest or face, her eyes looking down at the pages, mouth softly closed. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
+  },
+  "write_g": {
+   "base_refs": [
+    "_kf_write_grey"
+   ],
+   "extra_refs": [],
+   "prompt": "Keep image 1 exactly: the same chibi girl, the same pose, the same hands, book and quill pen, the same proportions, head size, outfit, hair, flower ornament, framing, scale and position on the canvas, feet in the same place. Change only her eyes: her gaze is lowered to the open book she is writing in, both irises looking down towards the page and the pen tip, upper eyelids slightly lowered, calm and focused, mouth softly closed. Her face still faces the viewer as in image 1. Plain solid neutral grey background exactly like image 1, no white outline or sticker border around her, no shadow."
   }
  }
 }
