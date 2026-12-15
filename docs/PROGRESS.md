@@ -117,3 +117,19 @@
   未采用：think__write m2（f8–14 握笔的手变形）、m3（f24–28 眯眼+闭眼）、m4（f4/f30 有接近硬切的跳变）；
   write__think m1（f30–31 半闭带残影）、m3（f19 硬切）
 - 重新写回 trans.json，路线恢复写字↔看书直接过渡，hooktest_poses 实测 write → write__think → think
+## 12-15：走路重出，发边问题的真正原因
+
+- 用户嫌走路发边差，原以为要重出。逐级对比 Wan 原始帧 → world.py 抠图后（12-13 起是 crop matte）→ tone 后：
+  前两步都干净，坏在 tone 对 world 片子调用的 walk_edges.restore（12-13 为旧的整幅抠图写的）。
+  它在新抠图上把描边削成锯齿、撕毛白色发带尾巴、切掉散发
+- world.py 新片子 meta 带 `"matte": "crop"`；tone.py 对这类片子不跑 restore，只跑 `walk_edges.cool_hair`：
+  Wan 会把发丝背光面画成青绿 / 灰 / 发黑斑，这一步把这些像素改成最近的橙色头发、保留明暗，透明度不动
+- 新装：walk_left = w2（36 帧 / 318 px，落地脚滑动中位 0.6 px）；walk_right = w1（64 帧 / 304 px，1.4 px）；
+  idle__walk_left = w2，walk_left__idle = w3，walk_right__walk_left = w1。pet.js RATE 0.70 / 1.30，屏幕速度不变
+- 往左走脸那侧最外缘还有少量深色斑点（和旧版相当）
+- 淘汰：walk_left w1（青绿发丝）；idle__walk_left w1（f22–24 一窜）、w3（末尾朝向来回闪）；walk_left__idle w1、w2
+  （前 10 帧朝向来回闪）；idle__walk_right w1（先往左走）、w2（闭眼 4 帧）；walk_right__idle w1（f15–17 两眼不齐带残影）、
+  w2（闭眼 f4–12）；walk_left__walk_right w1（f13–14 单眼眯）
+- 还是旧的：idle__walk_right、walk_right__idle、walk_left__walk_right
+- 新工具：D:\AI\walk_cmp.py、walk_zoom.py、raw_zoom(L).py、strip.py（全帧看朝向/窜动）、footslip.py（落地脚滑动）。
+  world 片子的 track_x 步长交替大小 = 朝向来回闪；cutcheck 偶数帧连续超标也是同一个问题
