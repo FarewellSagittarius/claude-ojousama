@@ -187,7 +187,8 @@ def post(kind, name, files, meta, x0, end_dx, is_loop):
                     "-auto-alt-ref", "0", str(webm)], check=True)
     allm = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     allm[name] = {**allm.get(name, {}), **meta, "world": True, "size": [WW, WH], "foot0": [x0, FOOT_Y],
-                  "end_dx": end_dx, "track_x": track, "fps": FPS, "frames": len(raw), "disp_baked": True}
+                  "end_dx": end_dx, "track_x": track, "fps": FPS, "frames": len(raw), "disp_baked": True,
+                  "matte": "crop"}      # 12-15: crop matte keeps clean edges; tone.py must not run walk_edges on it
     allm[name].pop("disp", None)
     allm[name].pop("ground_px", None); allm[name].pop("foot", None)
     mp.write_text(json.dumps(allm, indent=1), encoding="utf-8")

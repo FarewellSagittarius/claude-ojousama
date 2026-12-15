@@ -51,7 +51,7 @@ def main():
                   f'range {np.nanpercentile(face,95)-np.nanpercentile(face,5):4.1f}', flush=True)
             return
         frames = palette.decode(originals(rel), meta)
-        if meta.get('world'):
+        if meta.get('world') and meta.get('matte') != 'crop':      # old full-canvas mattes only
             from walk_edges import restore
             frames = restore(key, frames, meta)
         tmp = dst.with_suffix('.tmp.webm')
