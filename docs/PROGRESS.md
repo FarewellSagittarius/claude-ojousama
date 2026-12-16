@@ -153,3 +153,5 @@
 - 旧 write~3（v8，旧关键帧）撤下，文件在 outputs/stale_bak/write3_oldkf_1216；第三条变体在补出
 - hooktest：write → write__think → think 直接过渡；40 秒 write / write~2 都轮到。屏幕头发亮度：idle__write 窗口 3.4、write 2.9
   （低头后头发受光面变少，原来就有 3 左右）
+- 写字第三条变体补出 g5–g8 全部不合格（g5 闭眼 f23–30；g6 单眼 f15、f53；g7 f35–37、f50–55 闭眼；g8 f5–9、f53–56 闭眼），
+  按计划停止补出，写字只用 write、write~2 两条
