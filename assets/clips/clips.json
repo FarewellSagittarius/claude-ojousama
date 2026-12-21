@@ -519,5 +519,21 @@
   "disp_baked": true,
   "prompt": "write#1",
   "variant_of": "write"
+ },
+ "write~3": {
+  "scale_vs_sprite": 1.21739,
+  "foot": [
+   320,
+   610
+  ],
+  "seed": 104456316600689,
+  "quality": true,
+  "mouth_closed": true,
+  "fps": 16,
+  "frames": 80,
+  "size": 640,
+  "disp_baked": true,
+  "prompt": "write#0",
+  "variant_of": "write"
  }
 }
