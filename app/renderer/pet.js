@@ -450,12 +450,13 @@ function step(now, dt) {
   P.hop = P.state === 'happy' && a.kind === 'sprite' && now - P.since < 2.7 ? Math.max(0, Math.sin((now - P.since) * Math.PI * 2 / 0.9)) * 7 : P.hop * 0.85;
   if (P.state === 'sleep' && a.kind !== 'trans' && Math.random() < dt * 0.7) P.zz.push({ x: 196 * ZOOM, y: 120 * ZOOM, t: now });
 
+  if (P.sayUntil && now > P.sayUntil) { if (P.state !== 'talk') P.sayNext = null; P.sayUntil = 0; }   // a poke answer a minute late is odd
   // something asked for a one-shot action (finished turn, error): play it once she is back to resting
   if (P.queueAct && P.mode === 'ground' && P.state === 'idle' && a.kind === 'loop' && !P.pending) {
     const k = P.queueAct; P.queueAct = null;
     if (!playAct(k) && P.queueFallback) request(P.queueFallback, { urgent: true });
     P.queueFallback = null;
-  } else if (P.sayNext && P.mode === 'ground' && P.state === 'idle' && a.kind === 'loop' && !P.pending && !P.queueAct) {
+  } else if (P.sayNext && !quiet(now) && P.mode === 'ground' && P.state === 'idle' && a.kind === 'loop' && !P.pending && !P.queueAct) {
     request('talk');                                  // claude.js picks up P.sayNext as her line
   }
   // a stroll interrupted by something else (Claude, a click...) is dropped; she walks home later if needed
@@ -478,6 +479,7 @@ function step(now, dt) {
     // 12-13 (user): walking never starts by itself for now (the walk clips don't look good enough yet).
     // Moved away from home: that spot becomes home. Walking from the tray menu still works.
     else if (Math.abs(figureX() - P.homeX) > AWAY) { if (AUTO_WALK) startStroll(true); else P.homeX = figureX(); }
+    else if (quiet(now)) P.until = now + rand(20, 40);         // 12-21 tray 安静: she just rests (Claude still moves her)
     else if (tk && Math.random() < 0.35 && playTimed(tk)) { /* meal / festival */ }
     else {
       const next = pick({ rest: 32, act: ACTS.length ? 15 : 0, stroll: AUTO_WALK ? 14 : 0, think: 14, happy: 6, shy: 6, talk: 6, pout: 3, sad: 3 });
@@ -644,9 +646,42 @@ window.addEventListener('mouseup', (e) => {
   P.stroll = null;
   if (down.dragging) { P.mode = 'fall'; P.fall.vy = 0; }
   else if (P.state === 'sleep') request('pout', { urgent: true });
-  else request(Math.random() < 0.7 ? 'happy' : 'shy', { urgent: true });
+  else clickReaction(now);
   down = null;
 });
+// 12-21: click reactions take turns (never the same one twice in a row) and include a few one-shot acts;
+// poking her four times within 8 s gets a pout and a word about it once she is back to resting.
+const CLICK = { happy: 3, shy: 2, act_flower: 1, act_peek: 1, act_hmph: 1 };
+const POKE_LINES = ['戳够了没有？本小姐又不是玩具。', '一直戳我做什么，有话直说。', '再戳就不理你了。'];
+const pokes = []; let lastClick = '';
+function clickReaction(now) {
+  pokes.push(now); while (pokes.length && now - pokes[0] > 8) pokes.shift();
+  if (pokes.length >= 4) {
+    pokes.length = 0; lastClick = 'pout';
+    P.sayNext = POKE_LINES[Math.floor(Math.random() * POKE_LINES.length)]; P.sayUntil = now + 60;   // stale later
+    return request('pout', { urgent: true });
+  }
+  const canAct = P.mode === 'ground' && P.state === 'idle' && P.anim.kind === 'loop';
+  const opts = Object.fromEntries(Object.entries(CLICK).filter(([k]) => k !== lastClick &&
+    (!k.startsWith('act_') || (canAct && trans[`idle__${k}`]))));
+  const k = pick(opts);
+  lastClick = k;
+  if (k.startsWith('act_')) { if (playActNow(k)) return; lastClick = 'happy'; return request('happy', { urgent: true }); }
+  request(k, { urgent: true });
+}
+// a click wants an answer now, not at the idle loop's next wrap: cross-fade into the act like an urgent request
+function playActNow(k) {
+  const key = `idle__${k}`;
+  if (!trans[key] || P.mode !== 'ground' || P.state !== 'idle' || P.anim.kind !== 'loop') return false;
+  const now = now_();
+  snapshot(now, 0.18); P.anchorX = figureX();
+  P.plan = [key]; P.target = { st: 'idle' }; P.pending = null; playNextTrans(now); P.fadeDur = 0.18;
+  return true;
+}
+// tray 安静 30 分钟 (12-21): no free behaviour, no chatter or timed acts; Claude poses, bubbles and approvals stay
+P.quietUntil = 0;
+const quiet = (now = now_()) => Date.now() < P.quietUntil;
+pet.on('quiet', (until) => { P.quietUntil = until || 0; if (quiet() && !P.pending && P.mode === 'ground' && P.state !== 'idle' && !(typeof claudeState === 'function' && claudeState())) request('idle'); });
 window.addEventListener('contextmenu', (e) => { e.preventDefault(); pet.menu(); });
 pet.on('set-state', (st) => { P.lastTouch = now_(); P.stroll = null; if (P.mode === 'ground') request(st, { urgent: true }); });
 pet.on('auto', (on) => { P.auto = on; });
@@ -694,6 +729,14 @@ if (pet.probe === 'acts') {
   requestAnimationFrame(lum);
   if (seq) setInterval(() => { if (n < seq.length) { console.log('SWITCH ' + seq[n]); request(seq[n++]); } }, 7000);
   else setInterval(() => { if (!P.pending && P.state === 'idle' && P.anim.kind === 'loop' && n < ACTS.length) { console.log('ACT ' + ACTS[n]); playAct(ACTS[n++]); } }, 9000);
+} else if (pet.probe === 'click') {
+  // 12-21 click-reaction / quiet test: 4 slow clicks, 4 fast pokes, then 安静 for 40 s with free behaviour forced due
+  if (pet.snap) setTimeout(() => console.log('ACTNOW ' + playActNow('act_peek')), 2500);
+  const at = [12, 21, 30, 39, 48, 57, 57.8, 58.6, 59.4];
+  at.forEach((t) => setTimeout(() => { console.log('CLICK ' + P.state + ':' + P.anim.kind); clickReaction(now_()); }, t * 1000));
+  setTimeout(() => { P.quietUntil = Date.now() + 30000; console.log('QUIET on, sayNext=' + P.sayNext); }, 61000);
+  setInterval(() => { if (quiet()) { P.until = 0; console.log('QUIETCHK ' + P.state + ' sayNext=' + (P.sayNext || '-')); } }, 5000);
+  setTimeout(() => console.log('QUIET over, sayNext=' + (P.sayNext || '-')), 92000);
 } else if (pet.probe === 'stroll') {
   // stroll test: walk out and back three times, log where she stands vs home
   P.auto = false; let n = 0;

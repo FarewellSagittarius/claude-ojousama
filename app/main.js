@@ -105,7 +105,7 @@ app.whenReady().then(() => {
     if (ch === 'approvals') { const want = hidden && data.length > 0; if (want !== peek) { peek = want; applyVisible(); } }
     if (win && !win.isDestroyed()) win.webContents.send(ch, data);
   });
-  win.webContents.on('did-finish-load', () => win.webContents.send('approvals', approvals.list()));
+  win.webContents.on('did-finish-load', () => { win.webContents.send('approvals', approvals.list()); win.webContents.send('quiet', quietUntil); });
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'sprites', 'idle', 'open.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('Claude 大小姐');
@@ -134,6 +134,20 @@ function setZoom(z) {
   if (win && !win.isDestroyed()) win.webContents.reload();
   if (tray) tray.setContextMenu(buildMenu());
 }
+// 安静 30 分钟 (12-21): the renderer keeps her resting and quiet until then; Claude poses / approvals still work
+let quietUntil = 0, quietTimer = null;
+function setQuiet(ms) {
+  quietUntil = ms ? Date.now() + ms : 0;
+  if (win && !win.isDestroyed()) win.webContents.send('quiet', quietUntil);
+  clearTimeout(quietTimer);
+  if (ms) quietTimer = setTimeout(() => setQuiet(0), ms);
+  if (tray) tray.setContextMenu(buildMenu());
+}
+function quietItem() {
+  const left = quietUntil - Date.now();
+  return left > 0 ? { label: `取消安静（还剩 ${Math.ceil(left / 60000)} 分钟）`, click: () => setQuiet(0) }
+    : { label: '安静 30 分钟', click: () => setQuiet(30 * 60 * 1000) };
+}
 function buddyLabel() {
   const b = approvals.buddy();
   if (!b.connected) return 'Hardware Buddy：未连接（USB）';
@@ -149,6 +163,7 @@ function buildMenu() {
     { label: `大小（${Math.round(settings.zoom * 100)}%）`, submenu: ZOOMS.map((z) => ({
       label: `${Math.round(z * 100)}%`, type: 'radio', checked: Math.abs(z - settings.zoom) < 1e-6, click: () => setZoom(z) })) },
     { type: 'separator' },
+    quietItem(),
     { label: '自由活动', type: 'checkbox', checked: opts.auto, click: (m) => { opts.auto = m.checked; win.webContents.send('auto', m.checked); } },
     { label: '回到右下角', click: () => win.webContents.send('home') },
     { type: 'separator' },
