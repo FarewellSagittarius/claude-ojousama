@@ -319,10 +319,17 @@ function playAct(k) {
 const TOJI = { 2026: '12-22', 2027: '12-22' };                 // 冬至, 国立天文台 暦要項
 const md = (d) => String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const hm = (d) => d.getHours() + d.getMinutes() / 60;
+// 節分 = the day before 立春, 中秋の名月 = lunar 8/15 (both from 国立天文台 暦要項; add a line per year)
+const SETSUBUN = { 2027: '02-03' }, TSUKIMI = { 2027: '09-15' };
 const TIMED = {
   act_newyear: { when: (d) => md(d) >= '01-01' && md(d) <= '01-03' && hm(d) >= 8, say: '新年快乐。今年也一起去看看还没见过的东西吧。' },
   act_toji: { when: (d) => md(d) === (TOJI[d.getFullYear()] || '12-22') && hm(d) >= 9, say: '今天冬至。柚子汤还是汤圆？我两样都要。' },
   act_xmas: { when: (d) => (md(d) === '12-24' && hm(d) >= 17) || md(d) === '12-25', say: '圣诞快乐。礼物只是顺手准备的，别想太多。' },
+  act_setsubun: { when: (d) => md(d) === (SETSUBUN[d.getFullYear()] || '02-03') && hm(d) >= 9, say: '今天节分。豆子我备好了，鬼要是敢来，就交给你撒。' },
+  act_hanami: { when: (d) => md(d) >= '03-27' && md(d) <= '04-05' && hm(d) >= 10 && hm(d) < 17,
+    say: ['樱花开了。待在屏幕前可看不到，出去走走？', '花期就这么几天，错过要等一年。', '我折了一小枝……是地上捡的，别误会。'] },
+  act_tanabata: { when: (d) => md(d) === '07-07' && hm(d) >= 9, say: '今天七夕。愿望写好了，内容保密。' },
+  act_tsukimi: { when: (d) => md(d) === TSUKIMI[d.getFullYear()] && hm(d) >= 17, say: '今晚中秋。团子分你一半，记得抬头看看月亮。' },
   act_tea: { when: (d) => hm(d) >= 7 && hm(d) < 9.5, say: '早安。一天从一杯红茶开始，才算有格调。' },
   act_lunch: { when: (d) => hm(d) >= 11.75 && hm(d) < 13.5, say: '午饭时间。下午还有好多想看的东西，先吃饱再说。' },
   act_dinner: { when: (d) => hm(d) >= 18 && hm(d) < 20, say: '晚饭时间到了。我先去用餐，你也别拖着。' },
@@ -336,7 +343,8 @@ function playTimed(k) {
   if (!playAct(k)) return false;
   timedPlayed[k] = new Date().toDateString();
   try { localStorage.setItem('ojousama.timed', JSON.stringify(timedPlayed)); } catch { /* in-memory only */ }
-  if (TIMED[k].say) P.sayNext = TIMED[k].say;
+  const say = TIMED[k].say;
+  if (say) P.sayNext = Array.isArray(say) ? say[Math.floor(Math.random() * say.length)] : say;
   return true;
 }
 
