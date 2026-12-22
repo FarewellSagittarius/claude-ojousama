@@ -250,6 +250,16 @@ def seam(frames: list, k: int = SEAM) -> list:
     return out
 
 
+def settled(frames: list, k: int = SEAM, still: float = 1.2) -> int:
+    """Acts: how many of the last k frames she already stands still in. Cross-fading frames where she is still
+    moving shows two outlines (12-22: act_tanabata u1, act_hanami t3, frames 40-45)."""
+    p = [f[..., :3].astype(np.float32) * f[..., 3:] / 255 for f in frames[-k:]]
+    n = 1
+    while n < k and np.abs(p[-n] - p[-n - 1]).mean() < still:
+        n += 1
+    return n if n > 1 else 0
+
+
 def ease(x):
     return x * x * (3 - 2 * x)
 
@@ -260,7 +270,7 @@ def encode(state: str, d: Path, meta: dict) -> Path:
     raw = [np.asarray(Image.open(f).convert("RGBA")) for f in sorted((d / "rgba").glob("*.png"))]
     loop = d / "rgba_loop"
     loop.mkdir(exist_ok=True)   # overwrite in place: OneDrive may lock files we just wrote
-    for i, f in enumerate(seam(raw, SEAM_K.get(state, SEAM))):
+    for i, f in enumerate(seam(raw, SEAM_K.get(state, settled(raw) if state.startswith("act_") else SEAM))):
         Image.fromarray(bleed(f), "RGBA").save(loop / f"{i:03d}.png")
     ASSET.mkdir(parents=True, exist_ok=True)
     webm = ASSET / f"{state}.webm"
