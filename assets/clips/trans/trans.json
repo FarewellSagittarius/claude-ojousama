@@ -454,18 +454,59 @@
  "walk_left__walk_right": {
   "from": "walk_left",
   "to": "walk_right",
-  "scale_vs_sprite": 1.21607,
-  "foot": [
-   320,
-   610
+  "scale_vs_sprite": 0.86862,
+  "size": [
+   832,
+   480
   ],
-  "size": 640,
   "fps": 16,
   "frames": 33,
-  "seed": 92765393573303,
+  "seed": 37147289355613,
   "quality": true,
   "mouth_closed": true,
-  "disp_baked": true
+  "disp_baked": true,
+  "world": true,
+  "foot0": [
+   456,
+   454
+  ],
+  "end_dx": -80,
+  "track_x": [
+   0,
+   -1,
+   -2,
+   -2,
+   -4,
+   -7,
+   -9,
+   -9,
+   -12,
+   -18,
+   -23,
+   -27,
+   -27,
+   -29,
+   -31,
+   -32,
+   -32,
+   -36,
+   -42,
+   -50,
+   -50,
+   -71,
+   -78,
+   -82,
+   -86,
+   -86,
+   -90,
+   -92,
+   -93,
+   -93,
+   -95,
+   -95,
+   -96
+  ],
+  "matte": "crop"
  },
  "walk_right__walk_left": {
   "from": "walk_right",

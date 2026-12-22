@@ -735,7 +735,7 @@ if (pet.probe === 'acts') {
     requestAnimationFrame(lum);
   };
   requestAnimationFrame(lum);
-  if (seq) setInterval(() => { if (n < seq.length) { console.log('SWITCH ' + seq[n]); request(seq[n++]); } }, 7000);
+  if (seq) setInterval(() => { if (n < seq.length) { const s = seq[n++]; console.log('SWITCH ' + s); if (s.startsWith('act_')) playAct(s); else request(s); } }, 7000);
   else setInterval(() => { if (!P.pending && P.state === 'idle' && P.anim.kind === 'loop' && n < ACTS.length) { console.log('ACT ' + ACTS[n]); playAct(ACTS[n++]); } }, 9000);
 } else if (pet.probe === 'click') {
   // 12-21 click-reaction / quiet test: 4 slow clicks, 4 fast pokes, then 安静 for 40 s with free behaviour forced due
